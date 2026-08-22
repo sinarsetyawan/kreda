@@ -10,7 +10,7 @@ class ReviewModulModel extends Model
     protected $primaryKey    = 'id';
     protected $returnType    = 'array';
     protected $useTimestamps = true;
-    protected $allowedFields = ['kode', 'jenjang', 'nama', 'bobot', 'urutan', 'is_active'];
+    protected $allowedFields = ['kode', 'jenjang', 'nama', 'bobot', 'pakai_skor', 'urutan', 'is_active'];
 
     /** Modul aktif (+ item aktif) milik satu jenjang, terurut. */
     public function getActiveWithItems(string $jenjang): array

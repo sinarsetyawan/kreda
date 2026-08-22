@@ -167,6 +167,8 @@ class Antrian extends BaseController
             'history'          => $history,
             'summary'          => $summary,
             'debitur_snapshot' => $debiturSnapshot,
+            'asesmen'          => (new \App\Models\AsesmenInstallmentModel())
+                ->where('pengajuan_id', $id)->orderBy('id', 'ASC')->findAll(),
         ]);
     }
 

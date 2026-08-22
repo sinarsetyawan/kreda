@@ -9,15 +9,15 @@
             <h2 class="text-base font-semibold text-gray-800">Antrian Review — <?= esc($cfg['label']) ?></h2>
             <p class="text-xs text-gray-500">Pengajuan menunggu penilaian jenjang Anda.</p>
         </div>
-        <form method="get" class="flex items-center gap-2">
+        <form method="get" class="flex items-center gap-2 w-full sm:w-auto">
             <input type="text" name="q" value="<?= esc($keyword ?? '') ?>" placeholder="Cari no. aplikasi / nama / NIK"
-                   class="px-3 py-2 border border-gray-200 rounded-lg text-sm w-64 focus:border-primary-500">
-            <button class="px-3 py-2 bg-primary-600 text-white rounded-lg text-sm"><i class="fa-solid fa-magnifying-glass"></i></button>
+                   class="px-3 py-2 border border-gray-200 rounded-lg text-sm w-full sm:w-64 focus:border-primary-500">
+            <button class="px-3 py-2 bg-primary-600 text-white rounded-lg text-sm shrink-0"><i class="fa-solid fa-magnifying-glass"></i></button>
         </form>
     </div>
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-        <table class="w-full text-sm">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-x-auto">
+        <table class="w-full text-sm whitespace-nowrap">
             <thead class="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider">
                 <tr>
                     <th class="text-left px-4 py-3">No. Aplikasi</th>
@@ -54,7 +54,17 @@
     </div>
 
     <?php if (isset($pager)): ?>
-    <div class="mt-2"><?= $pager->links() ?></div>
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 px-1 text-sm">
+        <div class="text-xs text-gray-500 font-medium text-center sm:text-left order-2 sm:order-1">
+            Menampilkan halaman <span class="font-semibold text-gray-700"><?= $pager->getCurrentPage() ?></span> dari <span class="font-semibold text-gray-700"><?= $pager->getPageCount() ?></span>
+            <?php if (method_exists($pager, 'getTotal') && $pager->getTotal()): ?>
+                <span class="hidden sm:inline">&middot;</span> Total <span class="font-semibold text-gray-700"><?= $pager->getTotal() ?></span> pengajuan
+            <?php endif; ?>
+        </div>
+        <div class="flex justify-center sm:justify-end overflow-x-auto max-w-full order-1 sm:order-2">
+            <?= $pager->links() ?>
+        </div>
+    </div>
     <?php endif; ?>
 </div>
 <?= $this->endSection() ?>

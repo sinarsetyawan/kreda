@@ -32,7 +32,7 @@ CI_ENVIRONMENT = development
 
 database.default.hostname = localhost
 database.default.charset = utf8
-database.default.database = kreditur
+database.default.database = kreda
 database.default.username = postgres
 database.default.password = postgres
 database.default.DBDriver = Postgre

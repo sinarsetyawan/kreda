@@ -13,6 +13,7 @@ use App\Models\DokumenUploadModel;
 use App\Models\StatusHistoryModel;
 use App\Models\MakModel;
 use App\Models\AsesmenInstallmentModel;
+use App\Models\ParameterSistemModel;
 use App\Models\WilayahModel;
 
 class Prospek extends BaseController
@@ -21,6 +22,7 @@ class Prospek extends BaseController
     protected EmergencyContactModel $ecModel;
     protected DokumenUploadModel $dokumenModel;
     protected AsesmenInstallmentModel $asesmenModel;
+    protected ParameterSistemModel $parameterModel;
 
     public function __construct()
     {
@@ -28,6 +30,20 @@ class Prospek extends BaseController
         $this->ecModel        = new EmergencyContactModel();
         $this->dokumenModel   = new DokumenUploadModel();
         $this->asesmenModel   = new AsesmenInstallmentModel();
+        $this->parameterModel = new ParameterSistemModel();
+    }
+
+    /** Mime yang boleh dipreview inline di browser. */
+    private const PREVIEW_MIME = ['image/jpeg', 'image/png', 'application/pdf'];
+
+    private function dokumenMaxKb(): int
+    {
+        return (int) $this->parameterModel->getValue('dokumen_max_size_kb', '2048');
+    }
+
+    private function dokumenTargetKb(): int
+    {
+        return (int) $this->parameterModel->getValue('dokumen_kompres_target_kb', '1024');
     }
 
     public function index(): string
@@ -319,6 +335,9 @@ class Prospek extends BaseController
             'debitur_snapshot' => $debiturSnapshot,
             'wilayahNama'      => $this->wilayahNamaMap($debiturSnapshot),
             'summary'          => $summary,
+            'asesmen'          => $this->asesmenModel->where('pengajuan_id', $id)->orderBy('id', 'ASC')->findAll(),
+            'dokumenMaxKb'     => $this->dokumenMaxKb(),
+            'dokumenTargetKb'  => $this->dokumenTargetKb(),
         ]);
     }
 
@@ -343,12 +362,27 @@ class Prospek extends BaseController
             return redirect()->to('/sales/prospek')->with('error', 'Pengajuan tidak ditemukan.');
         }
 
+        // POST kosong padahal browser mengirim body = file melebihi post_max_size PHP,
+        // PHP membuang $_POST/$_FILES sebelum sampai ke validasi.
+        if ($this->request->getPost() === [] && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            return redirect()->back()->with('error',
+                'Ukuran file melebihi batas server (post_max_size = ' . ini_get('post_max_size') . '). Kompres file terlebih dahulu.');
+        }
+
+        $maxKb = $this->dokumenMaxKb();
         $rules = [
             'jenis_dokumen' => 'required|in_list[ktp,kk,dokumen_usaha,dokumen_agunan,lainnya]',
-            'file'          => 'uploaded[file]|max_size[file,5120]|ext_in[file,jpg,jpeg,png,pdf]',
+            'file'          => "uploaded[file]|max_size[file,{$maxKb}]|ext_in[file,jpg,jpeg,png,pdf]|mime_in[file,image/jpeg,image/png,application/pdf]",
+        ];
+        $messages = [
+            'file' => [
+                'max_size' => 'Ukuran file melebihi batas maksimum ' . $maxKb . ' KB.',
+                'ext_in'   => 'Format file harus JPG, JPEG, PNG, atau PDF.',
+                'mime_in'  => 'Isi file tidak sesuai formatnya. Hanya JPG, PNG, atau PDF yang diterima.',
+            ],
         ];
 
-        if (! $this->validate($rules)) {
+        if (! $this->validate($rules, $messages)) {
             return redirect()->back()->with('errors', $this->validator->getErrors());
         }
 
@@ -363,6 +397,9 @@ class Prospek extends BaseController
         }
 
         $newName = $file->getRandomName();
+        // Deteksi mime di sisi server (bukan getClientMimeType yang bisa dipalsukan),
+        // harus dibaca sebelum file dipindahkan.
+        $mimeType = $file->getMimeType();
         $file->move($targetDir, $newName);
 
         $this->dokumenModel->insert([
@@ -370,7 +407,7 @@ class Prospek extends BaseController
             'jenis_dokumen' => $this->request->getPost('jenis_dokumen'),
             'file_name'     => $file->getClientName(),
             'file_path'     => 'uploads/dokumen/' . $id . '/' . $newName,
-            'mime_type'     => $file->getClientMimeType(),
+            'mime_type'     => $mimeType,
             'file_size'     => $file->getSize(),
             'uploaded_by'   => session('user_id'),
         ]);
@@ -392,6 +429,33 @@ class Prospek extends BaseController
             return redirect()->back()->with('error', 'File tidak ada di server.');
         }
         return $this->response->download($filePath, null)->setFileName($dok['file_name']);
+    }
+
+    /** Serve dokumen inline (untuk preview di modal), bukan sebagai attachment. */
+    public function dokumenPreview(string $hash)
+    {
+        $id  = hid_decode($hash);
+        $dok = $this->dokumenModel->find($id);
+        if ($dok === null) {
+            return $this->response->setStatusCode(404)->setBody('Dokumen tidak ditemukan.');
+        }
+
+        $filePath = WRITEPATH . $dok['file_path'];
+        if (! is_file($filePath)) {
+            return $this->response->setStatusCode(404)->setBody('File tidak ada di server.');
+        }
+
+        $mime = $dok['mime_type'] ?: mime_content_type($filePath);
+        if (! in_array($mime, self::PREVIEW_MIME, true)) {
+            // Format lain tidak aman/tidak bisa ditampilkan inline, arahkan ke download.
+            return redirect()->to('/dokumen/view/' . $hash);
+        }
+
+        return $this->response
+            ->setHeader('Content-Type', $mime)
+            ->setHeader('Content-Disposition', 'inline; filename="' . basename($dok['file_name']) . '"')
+            ->setHeader('X-Content-Type-Options', 'nosniff')
+            ->setBody(file_get_contents($filePath));
     }
 
     public function dokumenDelete(string $hash)

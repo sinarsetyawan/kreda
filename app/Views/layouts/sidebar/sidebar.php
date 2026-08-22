@@ -44,7 +44,7 @@
                          bg-gray-100 group-hover:bg-blue-100 flex-shrink-0 transition-all">
                 <i class="fa-solid fa-users text-sm"></i>
             </span>
-            <span class="sidebar-text text-sm font-medium">Master Debitur</span>
+            <span class="sidebar-text text-sm font-medium">Data Debitur</span>
         </a>
 
         <a href="<?= base_url('sales/pipeline-kredit') ?>"

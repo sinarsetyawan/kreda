@@ -93,6 +93,15 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
     });
 
     // ══════════════════════════════════════════════════════════
+    // DOKUMEN PENGAJUAN — dibaca lintas role (baca saja)
+    // Didefinisikan SEBELUM grup sales agar first-match menang
+    // ══════════════════════════════════════════════════════════
+    $routes->group('dokumen', ['filter' => 'role:sales,analis,admin,pimpinan,reviewer,pejabat_risk,pejabat_bisnis', 'namespace' => 'App\Controllers\Sales'], function (RouteCollection $routes) {
+        $routes->get('view/(:segment)',    'Prospek::dokumen/$1');
+        $routes->get('preview/(:segment)', 'Prospek::dokumenPreview/$1');
+    });
+
+    // ══════════════════════════════════════════════════════════
     // MODUL SALES — role:sales,admin
     // ══════════════════════════════════════════════════════════
     $routes->group('sales', ['filter' => 'role:sales,admin', 'namespace' => 'App\Controllers\Sales'], function (RouteCollection $routes) {
@@ -120,6 +129,7 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
         $routes->get('prospek/delete/(:segment)',         'Prospek::delete/$1');
         $routes->post('prospek/upload/(:segment)',        'Prospek::uploadDokumen/$1');
         $routes->get('prospek/dokumen/(:segment)',        'Prospek::dokumen/$1');
+        $routes->get('prospek/dokumen-preview/(:segment)', 'Prospek::dokumenPreview/$1');
         $routes->get('prospek/dokumen-delete/(:segment)', 'Prospek::dokumenDelete/$1');
         $routes->post('prospek/submit/(:segment)',        'Prospek::submitToAnalis/$1');
     });

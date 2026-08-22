@@ -6,7 +6,7 @@
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
             <div>
-                <h2 class="text-base font-semibold text-gray-800">Daftar Debitur (Pipeline)</h2>
+                <h2 class="text-base font-semibold text-gray-800">Daftar Debitur </h2>
                 <p class="text-xs text-gray-500">Total: <?= $pager->getTotal() ?? count($rows) ?> debitur</p>
             </div>
             <div class="flex items-center gap-2">

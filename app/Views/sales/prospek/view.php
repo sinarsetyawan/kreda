@@ -198,6 +198,44 @@
         </div>
     </div>
 
+    <!-- Asesmen Installment Angsuran -->
+    <?php $asesmen = $asesmen ?? []; ?>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-semibold text-gray-800">Asesmen Installment Angsuran</h3>
+            <span class="text-xs text-gray-500">Angsuran berjalan di lembaga lain</span>
+        </div>
+        <?php if (empty($asesmen)): ?>
+        <p class="text-sm text-gray-400 italic">Belum ada data asesmen installment.</p>
+        <?php else: ?>
+        <table class="w-full text-sm">
+            <thead class="bg-gray-50 text-gray-600 text-xs uppercase">
+                <tr>
+                    <th class="px-3 py-2 text-left">Lembaga</th>
+                    <th class="px-3 py-2 text-right">Nominal Angsuran</th>
+                    <th class="px-3 py-2 text-left">Tanggal Angsuran</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                <?php foreach ($asesmen as $a): ?>
+                <tr>
+                    <td class="px-3 py-2 text-gray-700"><?= esc($a['lembaga'] ?: '—') ?></td>
+                    <td class="px-3 py-2 text-right font-mono">Rp <?= number_format((int) $a['nominal_angsuran'], 0, ',', '.') ?></td>
+                    <td class="px-3 py-2 text-gray-500 text-xs"><?= esc($a['tgl_jatuh_tempo'] ?: '—') ?></td>
+                </tr>
+                <?php endforeach; ?>
+            </tbody>
+            <tfoot class="border-t border-gray-200">
+                <tr>
+                    <td class="px-3 py-2 text-xs font-semibold text-gray-600 uppercase tracking-wider">Total Angsuran Berjalan</td>
+                    <td class="px-3 py-2 text-right font-mono font-bold text-primary-700">Rp <?= number_format(array_sum(array_column($asesmen, 'nominal_angsuran')), 0, ',', '.') ?></td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+        <?php endif; ?>
+    </div>
+
     <!-- Emergency Contact -->
     <?php $ec = $pengajuan['emergency_contact'] ?? null; ?>
     <?php if ($ec): ?>
@@ -234,18 +272,34 @@
             <?php endforeach; ?>
         </div>
 
+        <?php
+            $maxKb    = (int) ($dokumenMaxKb ?? 2048);
+            $targetKb = (int) ($dokumenTargetKb ?? 1024);
+            // Ukuran file: KB di bawah 1 MB, MB di atasnya.
+            $fmtSize  = fn (int $bytes) => $bytes >= 1048576
+                ? number_format($bytes / 1048576, 1) . ' MB'
+                : number_format($bytes / 1024, 1) . ' KB';
+        ?>
         <?php if (in_array($pengajuan['status'], ['DRAFT', 'PROSPEK', 'NEED_REVISION'], true)): ?>
-        <form action="<?= base_url('sales/prospek/upload/' . hid_encode((int)$pengajuan['id'])) ?>" method="post" enctype="multipart/form-data" class="flex flex-col sm:flex-row gap-2 mb-4 p-3 bg-gray-50 rounded-lg">
+        <form action="<?= base_url('sales/prospek/upload/' . hid_encode((int)$pengajuan['id'])) ?>" method="post" enctype="multipart/form-data" class="mb-4 p-3 bg-gray-50 rounded-lg space-y-2">
             <?= csrf_field() ?>
-            <select name="jenis_dokumen" required class="px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white">
-                <option value="ktp">KTP</option>
-                <option value="kk">KK</option>
-                <option value="dokumen_usaha">Dokumen Usaha</option>
-                <option value="dokumen_agunan">Dokumen Agunan</option>
-                <option value="lainnya">Lainnya</option>
-            </select>
-            <input type="file" name="file" required accept=".jpg,.jpeg,.png,.pdf" class="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white">
-            <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg"><i class="fa-solid fa-upload mr-1"></i> Upload</button>
+            <div class="flex flex-col sm:flex-row gap-2">
+                <select name="jenis_dokumen" required class="px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white">
+                    <option value="ktp">KTP</option>
+                    <option value="kk">KK</option>
+                    <option value="dokumen_usaha">Dokumen Usaha</option>
+                    <option value="dokumen_agunan">Dokumen Agunan</option>
+                    <option value="lainnya">Lainnya</option>
+                </select>
+                <input type="file" name="file" required accept=".jpg,.jpeg,.png,.pdf"
+                       data-compress data-max-kb="<?= $maxKb ?>" data-target-kb="<?= $targetKb ?>" data-max-dimension="1600"
+                       class="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white">
+                <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg"><i class="fa-solid fa-upload mr-1"></i> Upload</button>
+            </div>
+            <p class="text-xs text-gray-500">
+                Maks <?= number_format($maxKb / 1024, 1) ?> MB · JPG/PNG/PDF · gambar dikompres otomatis di browser.
+                <span data-compress-status class="ml-1 font-medium text-primary-600"></span>
+            </p>
         </form>
         <?php endif; ?>
 
@@ -253,6 +307,7 @@
         <table class="w-full text-sm">
             <thead class="bg-gray-50 text-gray-600 text-xs uppercase">
                 <tr>
+                    <th class="px-3 py-2 text-left w-14">Preview</th>
                     <th class="px-3 py-2 text-left">Jenis</th>
                     <th class="px-3 py-2 text-left">File</th>
                     <th class="px-3 py-2 text-right">Ukuran</th>
@@ -262,13 +317,38 @@
             </thead>
             <tbody class="divide-y divide-gray-100">
                 <?php foreach ($pengajuan['dokumen'] as $d): ?>
+                <?php
+                    $mime       = $d['mime_type'] ?? '';
+                    $isGambar   = str_starts_with($mime, 'image/');
+                    $isPdf      = $mime === 'application/pdf';
+                    $bisaLihat  = $isGambar || $isPdf;
+                    $previewUrl = base_url('dokumen/preview/' . hid_encode((int)$d['id']));
+                ?>
                 <tr>
+                    <td class="px-3 py-2">
+                        <?php if ($isGambar): ?>
+                        <img src="<?= $previewUrl ?>" alt="<?= esc($d['file_name']) ?>" loading="lazy"
+                             class="w-10 h-10 object-cover rounded border border-gray-200 cursor-pointer hover:opacity-80"
+                             data-preview-url="<?= $previewUrl ?>" data-preview-type="image" data-preview-name="<?= esc($d['file_name']) ?>">
+                        <?php elseif ($isPdf): ?>
+                        <button type="button" class="w-10 h-10 rounded border border-gray-200 bg-red-50 text-red-500 hover:bg-red-100"
+                                data-preview-url="<?= $previewUrl ?>" data-preview-type="pdf" data-preview-name="<?= esc($d['file_name']) ?>">
+                            <i class="fa-solid fa-file-pdf"></i>
+                        </button>
+                        <?php else: ?>
+                        <span class="inline-flex items-center justify-center w-10 h-10 rounded border border-gray-200 bg-gray-50 text-gray-400"><i class="fa-solid fa-file"></i></span>
+                        <?php endif; ?>
+                    </td>
                     <td class="px-3 py-2 uppercase text-xs font-semibold text-gray-700"><?= esc(str_replace('_', ' ', $d['jenis_dokumen'])) ?></td>
                     <td class="px-3 py-2 text-gray-700"><?= esc($d['file_name']) ?></td>
-                    <td class="px-3 py-2 text-right text-gray-500 text-xs"><?= number_format($d['file_size'] / 1024, 1) ?> KB</td>
+                    <td class="px-3 py-2 text-right text-gray-500 text-xs"><?= $fmtSize((int) $d['file_size']) ?></td>
                     <td class="px-3 py-2 text-gray-500 text-xs"><?= esc($d['created_at']) ?></td>
                     <td class="px-3 py-2 text-right space-x-1">
-                        <a href="<?= base_url('sales/prospek/dokumen/' . hid_encode((int)$d['id'])) ?>" class="inline-block px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded hover:bg-gray-200"><i class="fa-solid fa-download"></i></a>
+                        <?php if ($bisaLihat): ?>
+                        <button type="button" class="inline-block px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded hover:bg-gray-200"
+                                data-preview-url="<?= $previewUrl ?>" data-preview-type="<?= $isPdf ? 'pdf' : 'image' ?>" data-preview-name="<?= esc($d['file_name']) ?>"><i class="fa-solid fa-eye"></i></button>
+                        <?php endif; ?>
+                        <a href="<?= base_url('dokumen/view/' . hid_encode((int)$d['id'])) ?>" class="inline-block px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded hover:bg-gray-200"><i class="fa-solid fa-download"></i></a>
                         <?php if (in_array($pengajuan['status'], ['DRAFT', 'PROSPEK', 'NEED_REVISION'], true)): ?>
                         <a href="<?= base_url('sales/prospek/dokumen-delete/' . hid_encode((int)$d['id'])) ?>" onclick="return confirm('Hapus dokumen ini?')" class="inline-block px-2 py-1 text-xs bg-red-50 text-red-600 rounded hover:bg-red-100"><i class="fa-solid fa-trash"></i></a>
                         <?php endif; ?>
@@ -307,4 +387,65 @@
         <?php endif; ?>
     </div>
 </div>
+
+<!-- Modal preview dokumen -->
+<div id="dokPreviewModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden">
+        <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-gray-100">
+            <p id="dokPreviewTitle" class="text-sm font-semibold text-gray-800 truncate">Preview Dokumen</p>
+            <button type="button" id="dokPreviewClose" class="text-gray-400 hover:text-gray-600 w-8 h-8 rounded-lg hover:bg-gray-100"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-4 bg-gray-50">
+            <img id="dokPreviewImg" src="" alt="" class="hidden max-h-[75vh] w-auto mx-auto rounded">
+            <iframe id="dokPreviewFrame" src="" title="Preview PDF" class="hidden w-full h-[75vh] rounded bg-white"></iframe>
+        </div>
+        <div class="flex justify-end gap-2 px-5 py-3 border-t border-gray-100">
+            <a id="dokPreviewDownload" href="#" class="px-4 py-2 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"><i class="fa-solid fa-download mr-1"></i> Unduh</a>
+            <button type="button" class="px-4 py-2 text-sm bg-primary-600 hover:bg-primary-700 text-white rounded-lg" id="dokPreviewCloseBtn">Tutup</button>
+        </div>
+    </div>
+</div>
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<script src="<?= base_url('assets/custom/image-compress.js') ?>"></script>
+<script>
+// ── Modal preview dokumen (gambar & PDF) ────────────────────────
+(function () {
+    const modal = document.getElementById('dokPreviewModal');
+    if (!modal) return;
+    const title = document.getElementById('dokPreviewTitle');
+    const img   = document.getElementById('dokPreviewImg');
+    const frame = document.getElementById('dokPreviewFrame');
+    const dl    = document.getElementById('dokPreviewDownload');
+
+    function open(url, type, name) {
+        title.textContent = name || 'Preview Dokumen';
+        dl.href = url;
+        const gambar = type === 'image';
+        img.src   = gambar ? url : '';
+        frame.src = gambar ? '' : url;
+        img.classList.toggle('hidden', !gambar);
+        frame.classList.toggle('hidden', gambar);
+        modal.classList.remove('hidden');
+    }
+    function close() {
+        modal.classList.add('hidden');
+        // Kosongkan src agar PDF/gambar berhenti dimuat di background.
+        img.src = ''; frame.src = '';
+    }
+
+    document.addEventListener('click', function (e) {
+        const trigger = e.target.closest('[data-preview-url]');
+        if (trigger) {
+            open(trigger.dataset.previewUrl, trigger.dataset.previewType, trigger.dataset.previewName);
+            return;
+        }
+        if (e.target === modal || e.target.closest('#dokPreviewClose, #dokPreviewCloseBtn')) close();
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) close();
+    });
+})();
+</script>
 <?= $this->endSection() ?>

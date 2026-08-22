@@ -131,8 +131,9 @@ foreach (array_reverse($penilaian_history) as $ph) {
         <?= csrf_field() ?>
         <input type="hidden" name="keputusan" id="keputusanField" value="">
 
-        <!-- Banner Skor (hanya bila jenjang ini punya modul) -->
-        <?php if (! empty($modul)): ?>
+        <!-- Banner Skor (hanya bila jenjang ini punya modul pakai skor) -->
+        <?php $hasSkorModul = ! empty(array_filter($modul, fn ($m) => (int) ($m['pakai_skor'] ?? 1) === 1)); ?>
+        <?php if ($hasSkorModul): ?>
         <div id="skorBanner" class="sticky top-2 z-10 bg-white rounded-xl shadow-md border border-gray-200 p-4 flex items-center justify-between">
             <div>
                 <p class="text-xs text-gray-500 uppercase tracking-wider font-semibold">Total Skor Kelayakan</p>
@@ -153,13 +154,18 @@ foreach (array_reverse($penilaian_history) as $ph) {
         </div>
         <?php else: ?>
         <?php foreach ($modul as $m): ?>
-        <div class="modul-block bg-white rounded-xl shadow-sm border border-gray-100 p-5" data-bobot="<?= (float) $m['bobot'] ?>" data-modul="<?= (int) $m['id'] ?>">
+        <?php $pakaiSkorModul = (int) ($m['pakai_skor'] ?? 1) === 1; ?>
+        <div class="modul-block bg-white rounded-xl shadow-sm border border-gray-100 p-5" data-bobot="<?= (float) $m['bobot'] ?>" data-modul="<?= (int) $m['id'] ?>" data-pakai-skor="<?= $pakaiSkorModul ? 1 : 0 ?>">
             <div class="flex items-center justify-between mb-3">
                 <h3 class="text-sm font-semibold text-gray-800">
                     <?php if (! empty($m['kode'])): ?><span class="text-primary-600"><?= esc($m['kode']) ?>.</span> <?php endif; ?>
                     <?= esc($m['nama']) ?>
                 </h3>
+                <?php if ($pakaiSkorModul): ?>
                 <span class="text-xs font-semibold text-gray-500 bg-gray-100 px-2.5 py-1 rounded-lg">Bobot <?= (float) $m['bobot'] ?>%</span>
+                <?php else: ?>
+                <span class="text-xs font-semibold text-gray-500 bg-gray-100 px-2.5 py-1 rounded-lg">Checklist</span>
+                <?php endif; ?>
             </div>
             <div class="space-y-2">
                 <?php foreach ($m['items'] as $it): ?>
@@ -167,6 +173,7 @@ foreach (array_reverse($penilaian_history) as $ph) {
                 <div class="grid grid-cols-12 gap-2 items-center">
                     <div class="col-span-6 text-sm text-gray-700"><?= esc($it['teks']) ?></div>
                     <div class="col-span-2">
+                        <?php if ($pakaiSkorModul): ?>
                         <select name="skor[<?= (int) $it['id'] ?>]" data-modul="<?= (int) $m['id'] ?>"
                                 class="skor-select w-full px-2 py-1.5 border border-gray-200 rounded-lg text-sm text-center focus:border-primary-500">
                             <option value="0" <?= $oldSkor === '0' ? 'selected' : '' ?>>–</option>
@@ -174,6 +181,18 @@ foreach (array_reverse($penilaian_history) as $ph) {
                             <option value="<?= $s ?>" <?= $oldSkor === (string) $s ? 'selected' : '' ?>><?= $s ?></option>
                             <?php endfor; ?>
                         </select>
+                        <?php else: ?>
+                        <div class="flex items-center gap-3" data-modul="<?= (int) $m['id'] ?>">
+                            <label class="inline-flex items-center gap-1 text-xs text-gray-700 cursor-pointer">
+                                <input type="radio" name="skor[<?= (int) $it['id'] ?>]" value="1" class="skor-select" <?= $oldSkor === '1' ? 'checked' : '' ?>>
+                                Ya
+                            </label>
+                            <label class="inline-flex items-center gap-1 text-xs text-gray-700 cursor-pointer">
+                                <input type="radio" name="skor[<?= (int) $it['id'] ?>]" value="2" class="skor-select" <?= $oldSkor === '2' ? 'checked' : '' ?>>
+                                Tidak
+                            </label>
+                        </div>
+                        <?php endif; ?>
                     </div>
                     <div class="col-span-4">
                         <input type="text" name="keterangan[<?= (int) $it['id'] ?>]" value="<?= esc(old('keterangan.' . (int) $it['id'])) ?>" placeholder="Keterangan (opsional)"
@@ -183,7 +202,11 @@ foreach (array_reverse($penilaian_history) as $ph) {
                 <?php endforeach; ?>
             </div>
             <div class="mt-2 pt-2 border-t border-gray-100 text-right text-xs text-gray-500">
+                <?php if ($pakaiSkorModul): ?>
                 Nilai modul: <b class="modul-nilai">0</b> / <?= (float) $m['bobot'] ?>
+                <?php else: ?>
+                <b class="modul-nilai">0</b> / <?= count($m['items']) ?> item terjawab "Ya"
+                <?php endif; ?>
             </div>
         </div>
         <?php endforeach; ?>
@@ -262,6 +285,16 @@ foreach (array_reverse($penilaian_history) as $ph) {
     function recalc() {
         let total = 0;
         document.querySelectorAll('.modul-block').forEach(block => {
+            const el = block.querySelector('.modul-nilai');
+            if (block.dataset.pakaiSkor === '0') {
+                // Modul checklist-only: hitung jumlah "Ya" secara lokal, tidak masuk Total Skor Kelayakan
+                let ya = 0;
+                block.querySelectorAll('.skor-select:checked').forEach(sel => {
+                    if (parseInt(sel.value, 10) === 1) ya++;
+                });
+                if (el) el.textContent = ya;
+                return;
+            }
             const bobot = parseFloat(block.dataset.bobot) || 0;
             let sum = 0, filled = 0;
             block.querySelectorAll('.skor-select').forEach(sel => {
@@ -269,12 +302,13 @@ foreach (array_reverse($penilaian_history) as $ph) {
                 if (v >= 1 && v <= 5) { sum += v; filled++; }
             });
             const nilai = filled > 0 ? (sum / (filled * 5)) * bobot : 0;
-            const el = block.querySelector('.modul-nilai');
             if (el) el.textContent = (Math.round(nilai * 100) / 100);
             total += nilai;
         });
+        const totalEl = document.getElementById('totalSkor');
+        if (! totalEl) return; // tidak ada modul pakai skor pada jenjang ini
         const rounded = Math.round(total); // 74.5 -> 75 ; 84.3 -> 84
-        document.getElementById('totalSkor').textContent = rounded;
+        totalEl.textContent = rounded;
         const kat = document.getElementById('kategoriSkor');
         let label, cls;
         if (rounded >= 75)      { label = 'Layak Dilanjutkan';      cls = 'text-green-600'; }

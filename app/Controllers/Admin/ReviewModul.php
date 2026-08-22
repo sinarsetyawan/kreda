@@ -45,7 +45,7 @@ class ReviewModul extends BaseController
                 return redirect()->back()->with('error', 'Nama modul tidak boleh kosong.');
             }
             $jenjang = in_array($m['jenjang'] ?? '', $validJenjang, true) ? $m['jenjang'] : 'admin';
-            if ((int) ($m['is_active'] ?? 0) === 1) {
+            if ((int) ($m['is_active'] ?? 0) === 1 && (int) ($m['pakai_skor'] ?? 1) === 1) {
                 $bobotPerJenjang[$jenjang] = ($bobotPerJenjang[$jenjang] ?? 0) + (float) ($m['bobot'] ?? 0);
                 $aktifPerJenjang[$jenjang] = ($aktifPerJenjang[$jenjang] ?? 0) + 1;
             }
@@ -67,13 +67,15 @@ class ReviewModul extends BaseController
         foreach ($modulInput as $m) {
             $jenjang = in_array($m['jenjang'] ?? '', $validJenjang, true) ? $m['jenjang'] : 'admin';
             $urutPerJenjang[$jenjang] = ($urutPerJenjang[$jenjang] ?? 0) + 1;
+            $pakaiSkor = (int) ($m['pakai_skor'] ?? 1) === 1 ? 1 : 0;
             $modulData = [
-                'kode'      => trim((string) ($m['kode'] ?? '')) ?: null,
-                'jenjang'   => $jenjang,
-                'nama'      => trim((string) $m['nama']),
-                'bobot'     => (float) ($m['bobot'] ?? 0),
-                'urutan'    => $urutPerJenjang[$jenjang],
-                'is_active' => (int) ($m['is_active'] ?? 0) === 1 ? 1 : 0,
+                'kode'       => trim((string) ($m['kode'] ?? '')) ?: null,
+                'jenjang'    => $jenjang,
+                'nama'       => trim((string) $m['nama']),
+                'bobot'      => $pakaiSkor === 1 ? (float) ($m['bobot'] ?? 0) : 0,
+                'pakai_skor' => $pakaiSkor,
+                'urutan'     => $urutPerJenjang[$jenjang],
+                'is_active'  => (int) ($m['is_active'] ?? 0) === 1 ? 1 : 0,
             ];
 
             $modulId = (int) ($m['id'] ?? 0);

@@ -58,7 +58,7 @@
                     </tr>
                     <?php endforeach; ?>
                     <?php if (empty($rows)): ?>
-                    <tr><td colspan="9" class="px-3 py-8 text-center text-gray-400 italic">Belum ada pengajuan draft. Buat dari halaman <a href="<?= base_url('sales/pipeline') ?>" class="text-primary-600 underline">Master Debitur</a>.</td></tr>
+                    <tr><td colspan="9" class="px-3 py-8 text-center text-gray-400 italic">Belum ada pengajuan draft. Buat dari halaman <a href="<?= base_url('sales/pipeline') ?>" class="text-primary-600 underline">Data Debitur</a>.</td></tr>
                     <?php endif; ?>
                 </tbody>
             </table>

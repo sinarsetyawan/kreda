@@ -325,11 +325,15 @@
                         </div>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-gray-600 mb-1">Tanggal Jatuh Tempo</label>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Tanggal angsuran </label>
                         <input type="date" name="asesmen[<?= $i ?>][tgl_jatuh_tempo]" value="<?= esc($a['tgl_jatuh_tempo'] ?? '') ?>" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-primary-500">
                     </div>
                 </div>
                 <?php endforeach; ?>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1 border-t border-gray-100">
+                <span class="text-xs text-gray-600 font-medium">Total Angsuran Berjalan:</span>
+                <span id="totalAsesmenAngsuran" class="text-sm font-bold text-primary-700 font-mono">Rp 0</span>
             </div>
         </div>
 
@@ -469,13 +473,21 @@
 
 // ── Asesmen Installment (repeatable) ────────────────────────────
 (function () {
-    const list   = document.getElementById('asesmenList');
-    const addBtn = document.getElementById('addAsesmenBtn');
+    const list    = document.getElementById('asesmenList');
+    const addBtn  = document.getElementById('addAsesmenBtn');
+    const totalEl = document.getElementById('totalAsesmenAngsuran');
     if (!list || !addBtn) return;
 
     function fmt(raw) {
         raw = String(raw).replace(/\D/g, '');
         return raw === '' ? '' : raw.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+    function hitungTotal() {
+        if (!totalEl) return;
+        let total = 0;
+        list.querySelectorAll('input[type="hidden"][name$="[nominal_angsuran]"]')
+            .forEach(el => total += (parseFloat(el.value) || 0));
+        totalEl.textContent = 'Rp ' + new Intl.NumberFormat('id-ID').format(total);
     }
     function bindRibuan(input) {
         if (!input) return;
@@ -484,12 +496,14 @@
             const raw = input.value.replace(/\D/g, '');
             input.value = fmt(raw);
             if (hidden) hidden.value = raw;
+            hitungTotal();
         }
         input.value = fmt(input.value);
         input.addEventListener('input', sync);
         input.addEventListener('blur', sync);
     }
     list.querySelectorAll('[data-asesmen-ribuan]').forEach(bindRibuan);
+    hitungTotal();
 
     let counter = list.querySelectorAll('.asesmen-row').length;
 
@@ -498,7 +512,7 @@
             <button type="button" class="absolute top-2 right-2 text-red-500 hover:bg-red-50 w-6 h-6 rounded text-xs remove-asesmen"><i class="fa-solid fa-xmark"></i></button>
             <div><label class="block text-xs font-semibold text-gray-600 mb-1">Lembaga</label><input type="text" name="asesmen[${idx}][lembaga]" placeholder="Nama lembaga/bank lain" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-primary-500"></div>
             <div><label class="block text-xs font-semibold text-gray-600 mb-1">Nominal Angsuran (Rp)</label><div class="relative"><span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none">Rp</span><input type="text" inputmode="numeric" data-asesmen-ribuan placeholder="0" class="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-primary-500"><input type="hidden" name="asesmen[${idx}][nominal_angsuran]"></div></div>
-            <div><label class="block text-xs font-semibold text-gray-600 mb-1">Tanggal Jatuh Tempo</label><input type="date" name="asesmen[${idx}][tgl_jatuh_tempo]" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-primary-500"></div>
+            <div><label class="block text-xs font-semibold text-gray-600 mb-1">Tanggal Angsuran</label><input type="date" name="asesmen[${idx}][tgl_jatuh_tempo]" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-primary-500"></div>
         </div>`;
     }
 
@@ -508,6 +522,7 @@
         const row = wrap.firstElementChild;
         list.appendChild(row);
         bindRibuan(row.querySelector('[data-asesmen-ribuan]'));
+        hitungTotal();
     });
 
     list.addEventListener('click', function (e) {
@@ -516,9 +531,11 @@
         if (rows.length <= 1) {
             // sisakan satu baris kosong, jangan hapus baris terakhir
             e.target.closest('.asesmen-row').querySelectorAll('input').forEach(i => i.value = '');
+            hitungTotal();
             return;
         }
         e.target.closest('.asesmen-row').remove();
+        hitungTotal();
     });
 })();
 </script>

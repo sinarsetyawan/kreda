@@ -53,13 +53,19 @@
                         <div class="w-24">
                             <label class="block text-[10px] font-semibold text-gray-500 mb-1">Bobot (%)</label>
                             <input type="number" name="modul[<?= $mIdx ?>][bobot]" value="<?= (float) $m['bobot'] ?>" min="0" max="100" step="0.01"
-                                   class="bobot-input w-full px-2 py-2 border border-gray-200 rounded-lg text-sm text-center font-semibold focus:border-primary-500">
+                                   <?= (int) ($m['pakai_skor'] ?? 1) === 1 ? '' : 'disabled' ?>
+                                   class="bobot-input w-full px-2 py-2 border border-gray-200 rounded-lg text-sm text-center font-semibold focus:border-primary-500 disabled:bg-gray-50 disabled:text-gray-400">
                         </div>
-                        <div class="pt-5">
+                        <div class="pt-5 flex flex-col gap-1">
                             <label class="flex items-center gap-1.5 text-xs text-gray-600 whitespace-nowrap">
                                 <input type="hidden" name="modul[<?= $mIdx ?>][is_active]" value="0">
                                 <input type="checkbox" name="modul[<?= $mIdx ?>][is_active]" value="1" class="active-toggle rounded" <?= (int) $m['is_active'] === 1 ? 'checked' : '' ?>>
                                 Aktif
+                            </label>
+                            <label class="flex items-center gap-1.5 text-xs text-gray-600 whitespace-nowrap">
+                                <input type="hidden" name="modul[<?= $mIdx ?>][pakai_skor]" value="0">
+                                <input type="checkbox" name="modul[<?= $mIdx ?>][pakai_skor]" value="1" class="pakai-skor-toggle rounded" <?= (int) ($m['pakai_skor'] ?? 1) === 1 ? 'checked' : '' ?>>
+                                Pakai Skor
                             </label>
                         </div>
                         <button type="button" class="remove-modul pt-5 text-gray-300 hover:text-red-500" title="Hapus modul">
@@ -68,7 +74,7 @@
                     </div>
 
                     <div class="pl-2 border-l-2 border-gray-100 ml-1">
-                        <p class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-2">Item Checklist (skor 1–5)</p>
+                        <p class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-2 item-checklist-label"><?= (int) ($m['pakai_skor'] ?? 1) === 1 ? 'Item Checklist (skor 1–5)' : 'Item Checklist (centang saja)' ?></p>
                         <div class="item-list space-y-2">
                             <?php $iIdx = 0; foreach ($m['items'] as $it): if ((int) $it['is_active'] !== 1) continue; ?>
                             <div class="item-row flex items-center gap-2">
@@ -159,13 +165,18 @@
                 <div class="w-24">
                     <label class="block text-[10px] font-semibold text-gray-500 mb-1">Bobot (%)</label>
                     <input type="number" name="modul[${mIdx}][bobot]" value="0" min="0" max="100" step="0.01"
-                           class="bobot-input w-full px-2 py-2 border border-gray-200 rounded-lg text-sm text-center font-semibold focus:border-primary-500">
+                           class="bobot-input w-full px-2 py-2 border border-gray-200 rounded-lg text-sm text-center font-semibold focus:border-primary-500 disabled:bg-gray-50 disabled:text-gray-400">
                 </div>
-                <div class="pt-5">
+                <div class="pt-5 flex flex-col gap-1">
                     <label class="flex items-center gap-1.5 text-xs text-gray-600 whitespace-nowrap">
                         <input type="hidden" name="modul[${mIdx}][is_active]" value="0">
                         <input type="checkbox" name="modul[${mIdx}][is_active]" value="1" class="active-toggle rounded" checked>
                         Aktif
+                    </label>
+                    <label class="flex items-center gap-1.5 text-xs text-gray-600 whitespace-nowrap">
+                        <input type="hidden" name="modul[${mIdx}][pakai_skor]" value="0">
+                        <input type="checkbox" name="modul[${mIdx}][pakai_skor]" value="1" class="pakai-skor-toggle rounded" checked>
+                        Pakai Skor
                     </label>
                 </div>
                 <button type="button" class="remove-modul pt-5 text-gray-300 hover:text-red-500" title="Hapus modul">
@@ -173,7 +184,7 @@
                 </button>
             </div>
             <div class="pl-2 border-l-2 border-gray-100 ml-1">
-                <p class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-2">Item Checklist (skor 1–5)</p>
+                <p class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-2 item-checklist-label">Item Checklist (skor 1–5)</p>
                 <div class="item-list space-y-2">${itemRowHTML(mIdx, 0)}</div>
                 <button type="button" class="add-item mt-2 text-xs text-primary-600 hover:text-primary-700 font-medium">
                     <i class="fa-solid fa-plus mr-1"></i> Tambah Item
@@ -182,12 +193,20 @@
         </div>`;
     }
 
+    function applyPakaiSkorState(card) {
+        const pakaiSkor = card.querySelector('.pakai-skor-toggle').checked;
+        card.querySelector('.bobot-input').disabled = ! pakaiSkor;
+        const label = card.querySelector('.item-checklist-label');
+        if (label) label.textContent = pakaiSkor ? 'Item Checklist (skor 1–5)' : 'Item Checklist (centang saja)';
+    }
+
     function recalcBobot(jenjang) {
         let total = 0;
         document.querySelectorAll('.modul-card[data-jenjang="' + jenjang + '"]').forEach(card => {
-            const active = card.querySelector('.active-toggle').checked;
-            const bobot  = parseFloat(card.querySelector('.bobot-input').value) || 0;
-            if (active) total += bobot;
+            const active     = card.querySelector('.active-toggle').checked;
+            const pakaiSkor  = card.querySelector('.pakai-skor-toggle').checked;
+            const bobot      = parseFloat(card.querySelector('.bobot-input').value) || 0;
+            if (active && pakaiSkor) total += bobot;
         });
         const rounded = Math.round(total * 100) / 100;
         const ok = Math.abs(rounded - 100) < 0.001;
@@ -215,7 +234,9 @@
             const list = document.querySelector('.modul-list[data-jenjang="' + jenjang + '"]');
             const wrap = document.createElement('div');
             wrap.innerHTML = modulCardHTML(modulCounter++, jenjang);
-            list.appendChild(wrap.firstElementChild);
+            const card = wrap.firstElementChild;
+            list.appendChild(card);
+            applyPakaiSkorState(card);
             recalcBobot(jenjang);
         });
     });
@@ -253,6 +274,11 @@
     document.getElementById('formReview').addEventListener('change', function (e) {
         if (e.target.classList.contains('active-toggle')) {
             recalcBobot(e.target.closest('.modul-card').dataset.jenjang);
+        }
+        if (e.target.classList.contains('pakai-skor-toggle')) {
+            const card = e.target.closest('.modul-card');
+            applyPakaiSkorState(card);
+            recalcBobot(card.dataset.jenjang);
         }
     });
 

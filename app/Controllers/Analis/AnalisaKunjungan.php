@@ -39,6 +39,8 @@ class AnalisaKunjungan extends BaseController
             'existing'      => $existing,
             'fasilitas'     => $fasilitas,
             'produks'       => (new ProdukKreditModel())->where('is_active', 1)->findAll(),
+            'asesmen'       => (new \App\Models\AsesmenInstallmentModel())
+                ->where('pengajuan_id', $pengajuanId)->orderBy('id', 'ASC')->findAll(),
         ]);
     }
 

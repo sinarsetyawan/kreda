@@ -135,7 +135,25 @@ if (! function_exists('hitung_skor_review')) {
         $perModul = [];
 
         foreach ($modulList as $m) {
-            $items   = $m['items'] ?? [];
+            $items     = $m['items'] ?? [];
+            $pakaiSkor = (int) ($m['pakai_skor'] ?? 1) === 1;
+
+            // Modul checklist-only (Ya/Tidak) tidak menyumbang Total Skor Kelayakan sama sekali
+            if (! $pakaiSkor) {
+                $ya = 0;
+                foreach ($items as $it) {
+                    if ((int) ($skorMap[$it['id']] ?? 0) === 1) {
+                        $ya++;
+                    }
+                }
+                $perModul[$m['id']] = [
+                    'ya'    => $ya,
+                    'total' => count($items),
+                    'nilai' => null, // tidak dihitung ke Total Skor Kelayakan
+                ];
+                continue;
+            }
+
             $bobot   = (float) ($m['bobot'] ?? 0);
             $sum     = 0;
             $terisi  = 0;

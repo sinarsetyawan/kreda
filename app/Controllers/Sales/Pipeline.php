@@ -25,7 +25,7 @@ class Pipeline extends BaseController
         $rows    = $this->debiturModel->searchPaginate($keyword, 15);
 
         return view('sales/pipeline/index', [
-            'page_title'    => 'Master Debitur',
+            'page_title'    => 'Data Debitur',
             'page_subtitle' => 'Data master calon debitur',
             'rows'          => $rows,
             'pager'         => $this->debiturModel->pager,

@@ -95,6 +95,51 @@
             </div>
         </div>
 
+        <!-- Asesmen Installment Angsuran (rujukan dari Sales) -->
+        <?php $asesmen = $asesmen ?? []; ?>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 space-y-4">
+            <div class="flex items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-base font-semibold text-gray-800">Asesmen Installment Angsuran</h3>
+                    <p class="text-xs text-gray-500 mt-0.5">Diinput oleh Sales — sebagai rujukan.</p>
+                </div>
+                <?php if (! $readonly && ! empty($asesmen)): ?>
+                <button type="button" id="salinAsesmen" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-lg flex-shrink-0">
+                    <i class="fa-solid fa-copy mr-1"></i> Salin ke Fasilitas
+                </button>
+                <?php endif; ?>
+            </div>
+            <?php if (empty($asesmen)): ?>
+            <p class="text-sm text-gray-400 italic">Belum ada data asesmen installment dari Sales.</p>
+            <?php else: ?>
+            <table class="w-full text-sm" id="asesmenRujukan">
+                <thead class="bg-gray-50 text-gray-600 text-xs uppercase">
+                    <tr>
+                        <th class="px-3 py-2 text-left">Lembaga</th>
+                        <th class="px-3 py-2 text-right">Nominal Angsuran</th>
+                        <th class="px-3 py-2 text-left">Tanggal Angsuran</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <?php foreach ($asesmen as $a): ?>
+                    <tr data-lembaga="<?= esc($a['lembaga'] ?? '', 'attr') ?>" data-nominal="<?= (int) $a['nominal_angsuran'] ?>">
+                        <td class="px-3 py-2 text-gray-700"><?= esc($a['lembaga'] ?: '—') ?></td>
+                        <td class="px-3 py-2 text-right font-mono">Rp <?= number_format((int) $a['nominal_angsuran'], 0, ',', '.') ?></td>
+                        <td class="px-3 py-2 text-gray-500 text-xs"><?= esc($a['tgl_jatuh_tempo'] ?: '—') ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+                <tfoot class="border-t border-gray-200">
+                    <tr>
+                        <td class="px-3 py-2 text-xs font-semibold text-gray-600 uppercase tracking-wider">Total</td>
+                        <td class="px-3 py-2 text-right font-mono font-bold text-primary-700">Rp <?= number_format(array_sum(array_column($asesmen, 'nominal_angsuran')), 0, ',', '.') ?></td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+            <?php endif; ?>
+        </div>
+
         <!-- Fasilitas Kredit Berjalan -->
         <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 space-y-4">
             <div class="flex items-center justify-between">
@@ -194,7 +239,7 @@
         </div>`;
     }
 
-    document.getElementById('addFasilitas').addEventListener('click', function() {
+    function tambahBaris() {
         var wrap = document.createElement('div');
         wrap.innerHTML = rowHTML(counter++);
         var row = wrap.firstElementChild;
@@ -207,7 +252,36 @@
         });
         bindAngsuranInput();
         calcTotalAngsuran();
-    });
+        return row;
+    }
+
+    document.getElementById('addFasilitas').addEventListener('click', tambahBaris);
+
+    // Salin data asesmen (input Sales) menjadi baris Fasilitas Kredit Berjalan.
+    var btnSalin = document.getElementById('salinAsesmen');
+    if (btnSalin) {
+        btnSalin.addEventListener('click', function() {
+            var sumber = document.querySelectorAll('#asesmenRujukan tbody tr');
+            if (!sumber.length) return;
+            if (fasilitasList.querySelector('.fasilitas-row')
+                && !confirm('Fasilitas Kredit Berjalan sudah terisi. Tambahkan baris dari data asesmen?')) return;
+
+            sumber.forEach(function(tr) {
+                var row     = tambahBaris();
+                var namaEl  = row.querySelector('input[name$="[nama_bank]"]');
+                var hidden  = row.querySelector('.angsuran-input');
+                var display = hidden ? row.querySelector('[data-ribuan][data-target="#' + hidden.id + '"]') : null;
+
+                if (namaEl) namaEl.value = tr.dataset.lembaga || '';
+                if (display) {
+                    // ribuan_default memformat tampilan sekaligus mengisi hidden via data-target.
+                    display.value = tr.dataset.nominal || '0';
+                    ribuan_default(display);
+                }
+            });
+            calcTotalAngsuran();
+        });
+    }
 
     fasilitasList.addEventListener('click', function(e) {
         if (e.target.closest('.remove-row')) {
