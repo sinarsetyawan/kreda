@@ -10,8 +10,17 @@
                 <p class="text-xs text-gray-500">Total: <?= $pager->getTotal() ?? count($rows) ?> debitur</p>
             </div>
             <div class="flex items-center gap-2">
-                <form method="get" class="flex items-center gap-2">
-                    <input type="text" name="q" value="<?= esc($keyword ?? '') ?>" placeholder="Cari nama / NIK / HP..." class="px-3 py-2 text-sm border border-gray-200 rounded-lg w-64 focus:border-primary-500 focus:ring-1 focus:ring-primary-500">
+                <form method="get" class="flex flex-wrap items-center gap-2">
+                    <select name="filter_by" class="px-2.5 py-2 text-sm border border-gray-200 rounded-lg bg-white">
+                        <option value="nama_lengkap" <?= ($filterBy ?? 'nama_lengkap') === 'nama_lengkap' ? 'selected' : '' ?>>Nama</option>
+                        <option value="nik" <?= ($filterBy ?? '') === 'nik' ? 'selected' : '' ?>>NIK</option>
+                        <option value="no_hp" <?= ($filterBy ?? '') === 'no_hp' ? 'selected' : '' ?>>No. HP</option>
+                    </select>
+                    <input type="text" name="q" value="<?= esc($keyword ?? '') ?>" placeholder="Kata kunci..." class="px-3 py-2 text-sm border border-gray-200 rounded-lg w-48 focus:border-primary-500 focus:ring-1 focus:ring-primary-500">
+                    <label class="text-xs text-gray-500">Dibuat:</label>
+                    <input type="date" name="dari" value="<?= esc($dari ?? '') ?>" class="px-2 py-2 text-sm border border-gray-200 rounded-lg">
+                    <span class="text-gray-400 text-xs">s.d.</span>
+                    <input type="date" name="sampai" value="<?= esc($sampai ?? '') ?>" class="px-2 py-2 text-sm border border-gray-200 rounded-lg">
                     <button type="submit" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg text-sm"><i class="fa-solid fa-magnifying-glass"></i></button>
                 </form>
                 <a href="<?= base_url('sales/pipeline/create') ?>" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg flex items-center gap-1">

@@ -23,77 +23,86 @@ class Antrian extends BaseController
 
     public function index(): string
     {
-        $tab        = $this->request->getGet('tab') ?? 'pending';
+        $status     = $this->request->getGet('status');
         $keyword    = $this->request->getGet('q');
+        $filterBy   = $this->request->getGet('filter_by') ?: 'no_aplikasi';
+        $dari       = $this->request->getGet('dari');
+        $sampai     = $this->request->getGet('sampai');
         $pimpinanId = (int) session('user_id');
-        $role       = session('role');
-        $cabangId   = (int) session('cabang_id');
+        $isAdmin    = session('role') === 'admin';
+        $cabangId   = $isAdmin ? null : (int) session('cabang_id');
 
-        // 'approved' = sudah diteruskan Pimpinan (masih berjalan di Kantor Pusat) atau final APPROVED
-        $statusMap = [
-            'pending'  => 'RECOMMENDED',
-            'approved' => array_merge(ho_status_list(), ['APPROVED']),
-            'rejected' => 'REJECTED',
-            'returned' => 'RETURN_TO_ANALYST',
-        ];
-
-        $status = $statusMap[$tab] ?? 'RECOMMENDED';
-
-        $builder = $this->pengajuanModel
-            ->select('pengajuan.*, debitur.nama_lengkap as debitur_nama, debitur.nik, master_cabang.kode_cabang, master_produk_kredit.nama as produk_nama, mak.plafond_direkomendasikan, mak.submitted_at as mak_submitted, ua.nama_lengkap as analis_nama')
-            ->join('debitur', 'debitur.id = pengajuan.debitur_id', 'left')
-            ->join('master_cabang', 'master_cabang.id = pengajuan.cabang_id', 'left')
-            ->join('master_produk_kredit', 'master_produk_kredit.id = pengajuan.produk_kredit_id', 'left')
-            ->join('mak', 'mak.pengajuan_id = pengajuan.id', 'left')
-            ->join('users ua', 'ua.id = pengajuan.assigned_analis_id', 'left');
-
-        if (is_array($status)) {
-            $builder->whereIn('pengajuan.status', $status);
-        } else {
-            $builder->where('pengajuan.status', $status);
+        if (! in_array($status, PengajuanModel::ANTRIAN_PIMPINAN_KEYS, true)) {
+            $status = null;
         }
 
-        if ($role !== 'admin') {
-            $builder->where('pengajuan.cabang_id', $cabangId);
-        }
-
-        if (in_array($tab, ['approved', 'rejected', 'returned'], true) && $role !== 'admin') {
-            $builder->where('pengajuan.assigned_pimpinan_id', $pimpinanId);
-        }
-
-        if (! empty($keyword)) {
-            $builder->groupStart()
-                    ->like('pengajuan.no_aplikasi', $keyword)
-                    ->orLike('debitur.nama_lengkap', $keyword)
-                    ->orLike('debitur.nik', $keyword)
-                    ->groupEnd();
-        }
-
-        $rows = $builder->orderBy('mak.submitted_at', 'ASC')->paginate(15);
-
-        $counts = [];
-        foreach ($statusMap as $key => $st) {
-            $q = is_array($st)
-                ? $this->pengajuanModel->whereIn('status', $st)
-                : $this->pengajuanModel->where('status', $st);
-            if ($role !== 'admin') {
-                $q->where('cabang_id', $cabangId);
-            }
-            if (in_array($key, ['approved', 'rejected', 'returned'], true) && $role !== 'admin') {
-                $q->where('assigned_pimpinan_id', $pimpinanId);
-            }
-            $counts[$key] = $q->countAllResults();
-        }
+        $rows = $this->pengajuanModel->paginateAntrianPimpinan($status, $pimpinanId, ! $isAdmin, $cabangId, $keyword, $filterBy, $dari, $sampai, 15);
 
         return view('pimpinan/antrian/index', [
             'page_title'    => 'Antrian Approval',
             'page_subtitle' => 'Pengajuan yang menunggu keputusan Pimpinan',
             'rows'          => $rows,
             'pager'         => $this->pengajuanModel->pager,
-            'tab'           => $tab,
+            'counts'        => $this->pengajuanModel->countAntrianPimpinan($pimpinanId, ! $isAdmin, $cabangId),
+            'statusFilter'  => $status,
             'keyword'       => $keyword,
-            'counts'        => $counts,
+            'filterBy'      => $filterBy,
+            'dari'          => $dari,
+            'sampai'        => $sampai,
         ]);
+    }
+
+    public function exportAntrian()
+    {
+        $status     = $this->request->getGet('status');
+        $keyword    = $this->request->getGet('q');
+        $filterBy   = $this->request->getGet('filter_by') ?: 'no_aplikasi';
+        $dari       = $this->request->getGet('dari');
+        $sampai     = $this->request->getGet('sampai');
+        $pimpinanId = (int) session('user_id');
+        $isAdmin    = session('role') === 'admin';
+        $cabangId   = $isAdmin ? null : (int) session('cabang_id');
+
+        if (! in_array($status, PengajuanModel::ANTRIAN_PIMPINAN_KEYS, true)) {
+            $status = null;
+        }
+
+        $rows = $this->pengajuanModel->allAntrianPimpinan($status, $pimpinanId, ! $isAdmin, $cabangId, $keyword, $filterBy, $dari, $sampai);
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Antrian Approval');
+
+        $headers = ['No. Aplikasi', 'Nama Debitur', 'NIK', 'Analis', 'Produk', 'Plafond Rekom.', 'Status', 'Tanggal Submit MAK'];
+        $sheet->fromArray($headers, null, 'A1');
+        $sheet->getStyle('A1:H1')->getFont()->setBold(true);
+
+        $row = 2;
+        foreach ($rows as $r) {
+            $sheet->fromArray([
+                $r['no_aplikasi'] ?? '-',
+                $r['debitur_nama'] ?? '-',
+                $r['nik'] ?? '-',
+                $r['analis_nama'] ?? '-',
+                $r['produk_nama'] ?? '-',
+                (int) ($r['plafond_direkomendasikan'] ?? 0),
+                status_label($r['status']),
+                $r['mak_submitted'] ? date('d/m/Y H:i', strtotime($r['mak_submitted'])) : '-',
+            ], null, 'A' . $row);
+            $row++;
+        }
+        foreach (range('A', 'H') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        ob_start();
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
+        $content = ob_get_clean();
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->setHeader('Content-Disposition', 'attachment; filename="antrian-approval-' . date('Ymd-His') . '.xlsx"')
+            ->setBody($content);
     }
 
     public function view(string $hash)

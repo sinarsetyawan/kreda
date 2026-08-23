@@ -50,10 +50,13 @@ class Prospek extends BaseController
     {
         $keyword  = $this->request->getGet('q');
         $status   = $this->request->getGet('status');
+        $filterBy = $this->request->getGet('filter_by') ?: 'no_aplikasi';
+        $dari     = $this->request->getGet('dari');
+        $sampai   = $this->request->getGet('sampai');
         $cabangId = session('role') !== 'admin' ? (int) session('cabang_id') : null;
         // Prospek hanya menampilkan status PROSPEK ke atas; DRAFT ada di Sales Pipeline.
         $allowed  = array_values(array_diff(PengajuanModel::STATUS_PROSPEK, ['DRAFT']));
-        $rows     = $this->pengajuanModel->paginateRiwayat($allowed, $status, $keyword, 15, $cabangId);
+        $rows     = $this->pengajuanModel->paginateRiwayat($allowed, $status, $keyword, 15, $cabangId, $filterBy, $dari, $sampai);
 
         return view('sales/prospek/index', [
             'page_title'    => 'Prospek Pengajuan',
@@ -62,15 +65,70 @@ class Prospek extends BaseController
             'pager'         => $this->pengajuanModel->pager,
             'keyword'       => $keyword,
             'statusFilter'  => $status,
+            'filterBy'      => $filterBy,
+            'dari'          => $dari,
+            'sampai'        => $sampai,
         ]);
+    }
+
+    public function exportIndex()
+    {
+        $keyword  = $this->request->getGet('q');
+        $status   = $this->request->getGet('status');
+        $filterBy = $this->request->getGet('filter_by') ?: 'no_aplikasi';
+        $dari     = $this->request->getGet('dari');
+        $sampai   = $this->request->getGet('sampai');
+        $cabangId = session('role') !== 'admin' ? (int) session('cabang_id') : null;
+        $allowed  = array_values(array_diff(PengajuanModel::STATUS_PROSPEK, ['DRAFT']));
+
+        $rows = $this->pengajuanModel->allRiwayat($allowed, $status, $keyword, $cabangId, $filterBy, $dari, $sampai);
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Prospek Pengajuan');
+
+        $headers = ['No. Aplikasi', 'Nama Debitur', 'NIK', 'Produk', 'Plafond', 'Tenor (bln)', 'Status', 'Tanggal Submit'];
+        $sheet->fromArray($headers, null, 'A1');
+        $sheet->getStyle('A1:H1')->getFont()->setBold(true);
+
+        $row = 2;
+        foreach ($rows as $r) {
+            $sheet->fromArray([
+                $r['no_aplikasi'] ?? '-',
+                $r['debitur_nama'] ?? '-',
+                $r['nik'] ?? '-',
+                $r['produk_nama'] ?? '-',
+                (int) $r['plafond_diajukan'],
+                (int) $r['tenor_bulan'],
+                status_label($r['status']),
+                $r['submitted_at'] ? date('d/m/Y H:i', strtotime($r['submitted_at'])) : '-',
+            ], null, 'A' . $row);
+            $row++;
+        }
+        foreach (range('A', 'H') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        ob_start();
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
+        $content = ob_get_clean();
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->setHeader('Content-Disposition', 'attachment; filename="prospek-pengajuan-' . date('Ymd-His') . '.xlsx"')
+            ->setBody($content);
     }
 
     /** Sales Pipeline: pengajuan draft (pra-prospek). */
     public function pipeline(): string
     {
         $keyword  = $this->request->getGet('q');
+        $filterBy = $this->request->getGet('filter_by') ?: 'no_aplikasi';
+        $dari     = $this->request->getGet('dari');
+        $sampai   = $this->request->getGet('sampai');
         $cabangId = session('role') !== 'admin' ? (int) session('cabang_id') : null;
-        $rows     = $this->pengajuanModel->paginateWithDebitur('DRAFT', $keyword, 15, $cabangId);
+
+        $rows = $this->pengajuanModel->paginateWithDebitur('DRAFT', $keyword, $filterBy, $dari, $sampai, 15, $cabangId);
 
         return view('sales/prospek/pipeline', [
             'page_title'    => 'Sales Pipeline',
@@ -78,7 +136,57 @@ class Prospek extends BaseController
             'rows'          => $rows,
             'pager'         => $this->pengajuanModel->pager,
             'keyword'       => $keyword,
+            'filterBy'      => $filterBy,
+            'dari'          => $dari,
+            'sampai'        => $sampai,
         ]);
+    }
+
+    public function exportPipeline()
+    {
+        $keyword  = $this->request->getGet('q');
+        $filterBy = $this->request->getGet('filter_by') ?: 'no_aplikasi';
+        $dari     = $this->request->getGet('dari');
+        $sampai   = $this->request->getGet('sampai');
+        $cabangId = session('role') !== 'admin' ? (int) session('cabang_id') : null;
+
+        $rows = $this->pengajuanModel->allWithDebitur('DRAFT', $keyword, $filterBy, $dari, $sampai, $cabangId);
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Sales Pipeline');
+
+        $headers = ['No. Aplikasi', 'Nama Debitur', 'NIK', 'Klasifikasi', 'Produk', 'Plafond', 'Tenor (bln)', 'Status', 'Tanggal Dibuat'];
+        $sheet->fromArray($headers, null, 'A1');
+        $sheet->getStyle('A1:I1')->getFont()->setBold(true);
+
+        $row = 2;
+        foreach ($rows as $r) {
+            $sheet->fromArray([
+                $r['no_aplikasi'] ?? '-',
+                $r['debitur_nama'] ?? '-',
+                $r['nik'] ?? '-',
+                $r['klasifikasi_debitur'] ?? '-',
+                $r['produk_nama'] ?? '-',
+                (int) $r['plafond_diajukan'],
+                (int) $r['tenor_bulan'],
+                status_label($r['status']),
+                $r['created_at'] ? date('d/m/Y H:i', strtotime($r['created_at'])) : '-',
+            ], null, 'A' . $row);
+            $row++;
+        }
+        foreach (range('A', 'I') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        ob_start();
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
+        $content = ob_get_clean();
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->setHeader('Content-Disposition', 'attachment; filename="sales-pipeline-' . date('Ymd-His') . '.xlsx"')
+            ->setBody($content);
     }
 
     /** Setujui draft agar masuk ke tahap Prospek (DRAFT → PROSPEK). */
@@ -209,7 +317,11 @@ class Prospek extends BaseController
             return redirect()->to('/sales/prospek/view/' . hid_encode($id))->with('error', 'Pengajuan tidak bisa diedit di status saat ini.');
         }
 
-        $debitur   = (new DebiturModel())->find($pengajuan['debitur_id']);
+        $debitur = (new DebiturModel())->find($pengajuan['debitur_id']);
+        if ($debitur === null) {
+            return redirect()->to('/sales/prospek')->with('error', 'Data debitur untuk pengajuan ini tidak ditemukan.');
+        }
+
         $histModel = new DebiturHistoryModel();
         $debiturSnapshot = $histModel->getLatestForPengajuan($id)
             ?? $histModel->getSnapshotAt((int) $pengajuan['debitur_id'], $pengajuan['created_at'])

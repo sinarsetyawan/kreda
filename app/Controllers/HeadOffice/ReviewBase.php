@@ -42,26 +42,13 @@ abstract class ReviewBase extends BaseController
 
     public function index(): string
     {
-        $cfg     = $this->cfg();
-        $keyword = $this->request->getGet('q');
+        $cfg      = $this->cfg();
+        $keyword  = $this->request->getGet('q');
+        $filterBy = $this->request->getGet('filter_by') ?: 'no_aplikasi';
+        $dari     = $this->request->getGet('dari');
+        $sampai   = $this->request->getGet('sampai');
 
-        $builder = $this->pengajuanModel
-            ->select('pengajuan.*, debitur.nama_lengkap as debitur_nama, debitur.nik, master_cabang.kode_cabang, master_produk_kredit.nama as produk_nama, mak.plafond_direkomendasikan')
-            ->join('debitur', 'debitur.id = pengajuan.debitur_id', 'left')
-            ->join('master_cabang', 'master_cabang.id = pengajuan.cabang_id', 'left')
-            ->join('master_produk_kredit', 'master_produk_kredit.id = pengajuan.produk_kredit_id', 'left')
-            ->join('mak', 'mak.pengajuan_id = pengajuan.id', 'left')
-            ->where('pengajuan.status', $cfg['status_in']);
-
-        if (! empty($keyword)) {
-            $builder->groupStart()
-                    ->like('pengajuan.no_aplikasi', $keyword)
-                    ->orLike('debitur.nama_lengkap', $keyword)
-                    ->orLike('debitur.nik', $keyword)
-                    ->groupEnd();
-        }
-
-        $rows = $builder->orderBy('pengajuan.submitted_at', 'ASC')->paginate(15);
+        $rows = $this->pengajuanModel->paginateHoReview($cfg['status_in'], $keyword, $filterBy, $dari, $sampai, 15);
 
         return view('headoffice/review/index', [
             'page_title'    => 'Antrian Review — ' . $cfg['label'],
@@ -69,9 +56,56 @@ abstract class ReviewBase extends BaseController
             'rows'          => $rows,
             'pager'         => $this->pengajuanModel->pager,
             'keyword'       => $keyword,
+            'filterBy'      => $filterBy,
+            'dari'          => $dari,
+            'sampai'        => $sampai,
             'cfg'           => $cfg,
             'route_base'    => $this->routeBase,
         ]);
+    }
+
+    public function exportReview()
+    {
+        $cfg      = $this->cfg();
+        $keyword  = $this->request->getGet('q');
+        $filterBy = $this->request->getGet('filter_by') ?: 'no_aplikasi';
+        $dari     = $this->request->getGet('dari');
+        $sampai   = $this->request->getGet('sampai');
+
+        $rows = $this->pengajuanModel->allHoReview($cfg['status_in'], $keyword, $filterBy, $dari, $sampai);
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Antrian Review');
+
+        $headers = ['No. Aplikasi', 'Nama Debitur', 'NIK', 'Cabang', 'Produk', 'Plafond Rekom.'];
+        $sheet->fromArray($headers, null, 'A1');
+        $sheet->getStyle('A1:F1')->getFont()->setBold(true);
+
+        $row = 2;
+        foreach ($rows as $r) {
+            $sheet->fromArray([
+                $r['no_aplikasi'] ?? '-',
+                $r['debitur_nama'] ?? '-',
+                $r['nik'] ?? '-',
+                $r['kode_cabang'] ?? '-',
+                $r['produk_nama'] ?? '-',
+                (int) ($r['plafond_direkomendasikan'] ?? 0),
+            ], null, 'A' . $row);
+            $row++;
+        }
+        foreach (range('A', 'F') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        ob_start();
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
+        $content = ob_get_clean();
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->setHeader('Content-Disposition', 'attachment; filename="antrian-review-' . $this->jenjang . '-' . date('Ymd-His') . '.xlsx"')
+            ->setBody($content);
     }
 
     public function view(string $hash)

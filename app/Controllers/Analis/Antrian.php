@@ -19,68 +19,86 @@ class Antrian extends BaseController
 
     public function index(): string
     {
-        $tab     = $this->request->getGet('tab') ?? 'baru';
-        $keyword = $this->request->getGet('q');
+        $status   = $this->request->getGet('status');
+        $keyword  = $this->request->getGet('q');
+        $filterBy = $this->request->getGet('filter_by') ?: 'no_aplikasi';
+        $dari     = $this->request->getGet('dari');
+        $sampai   = $this->request->getGet('sampai');
         $analisId = (int) session('user_id');
-        $role     = session('role');
-        $cabangId = (int) session('cabang_id');
+        $cabangId = session('role') !== 'admin' ? (int) session('cabang_id') : null;
 
-        $statusMap = [
-            'baru'    => 'NEW_SUBMISSION',
-            'proses'  => 'UNDER_REVIEW',
-            'return'  => 'RETURN_TO_ANALYST',
-            'selesai' => 'READY_TO_RECOMMEND',
-        ];
-
-        $status = $statusMap[$tab] ?? 'NEW_SUBMISSION';
-
-        $builder = $this->pengajuanModel
-            ->select('pengajuan.*, debitur.nama_lengkap as debitur_nama, debitur.nik, debitur.no_hp as debitur_hp, master_cabang.kode_cabang, master_produk_kredit.nama as produk_nama, users.nama_lengkap as sales_nama')
-            ->join('debitur', 'debitur.id = pengajuan.debitur_id', 'left')
-            ->join('master_cabang', 'master_cabang.id = pengajuan.cabang_id', 'left')
-            ->join('master_produk_kredit', 'master_produk_kredit.id = pengajuan.produk_kredit_id', 'left')
-            ->join('users', 'users.id = pengajuan.created_by', 'left')
-            ->where('pengajuan.status', $status);
-
-        if ($role !== 'admin') {
-            $builder->where('pengajuan.cabang_id', $cabangId);
+        // hanya terima status yang dikenal; selain itu dianggap "Semua Status"
+        if (! in_array($status, array_values(PengajuanModel::ANTRIAN_ANALIS_STATUS), true)) {
+            $status = null;
         }
 
-        if (in_array($tab, ['proses', 'return', 'selesai'], true)) {
-            $builder->where('pengajuan.assigned_analis_id', $analisId);
-        }
-
-        if (! empty($keyword)) {
-            $builder->groupStart()
-                    ->like('pengajuan.no_aplikasi', $keyword)
-                    ->orLike('debitur.nama_lengkap', $keyword)
-                    ->orLike('debitur.nik', $keyword)
-                    ->groupEnd();
-        }
-
-        $rows = $builder->orderBy('pengajuan.submitted_at', 'ASC')->paginate(15);
-
-        $counts = [];
-        foreach ($statusMap as $key => $st) {
-            $q = $this->pengajuanModel->where('status', $st);
-            if ($role !== 'admin') {
-                $q->where('cabang_id', $cabangId);
-            }
-            if (in_array($key, ['proses', 'return', 'selesai'], true)) {
-                $q->where('assigned_analis_id', $analisId);
-            }
-            $counts[$key] = $q->countAllResults();
-        }
+        $rows = $this->pengajuanModel->paginateAntrianAnalis($status, $analisId, $cabangId, $keyword, $filterBy, $dari, $sampai, 15);
 
         return view('analis/antrian/index', [
             'page_title'    => 'Antrian Analisa',
             'page_subtitle' => 'Daftar pengajuan masuk untuk dianalisa',
             'rows'          => $rows,
             'pager'         => $this->pengajuanModel->pager,
-            'tab'           => $tab,
+            'counts'        => $this->pengajuanModel->countAntrianAnalis($analisId, $cabangId),
+            'statusFilter'  => $status,
             'keyword'       => $keyword,
-            'counts'        => $counts,
+            'filterBy'      => $filterBy,
+            'dari'          => $dari,
+            'sampai'        => $sampai,
         ]);
+    }
+
+    public function exportAntrian()
+    {
+        $status   = $this->request->getGet('status');
+        $keyword  = $this->request->getGet('q');
+        $filterBy = $this->request->getGet('filter_by') ?: 'no_aplikasi';
+        $dari     = $this->request->getGet('dari');
+        $sampai   = $this->request->getGet('sampai');
+        $analisId = (int) session('user_id');
+        $cabangId = session('role') !== 'admin' ? (int) session('cabang_id') : null;
+
+        if (! in_array($status, array_values(PengajuanModel::ANTRIAN_ANALIS_STATUS), true)) {
+            $status = null;
+        }
+
+        $rows = $this->pengajuanModel->allAntrianAnalis($status, $analisId, $cabangId, $keyword, $filterBy, $dari, $sampai);
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Antrian Analisa');
+
+        $headers = ['No. Aplikasi', 'Nama Debitur', 'NIK', 'Sales', 'Produk', 'Plafond', 'Tenor (bln)', 'Status', 'Tanggal Submit'];
+        $sheet->fromArray($headers, null, 'A1');
+        $sheet->getStyle('A1:I1')->getFont()->setBold(true);
+
+        $row = 2;
+        foreach ($rows as $r) {
+            $sheet->fromArray([
+                $r['no_aplikasi'] ?? '-',
+                $r['debitur_nama'] ?? '-',
+                $r['nik'] ?? '-',
+                $r['sales_nama'] ?? '-',
+                $r['produk_nama'] ?? '-',
+                (int) $r['plafond_diajukan'],
+                (int) $r['tenor_bulan'],
+                status_label($r['status']),
+                $r['submitted_at'] ? date('d/m/Y H:i', strtotime($r['submitted_at'])) : '-',
+            ], null, 'A' . $row);
+            $row++;
+        }
+        foreach (range('A', 'I') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        ob_start();
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
+        $content = ob_get_clean();
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->setHeader('Content-Disposition', 'attachment; filename="antrian-analisa-' . date('Ymd-His') . '.xlsx"')
+            ->setBody($content);
     }
 
     public function ambil(string $hash)

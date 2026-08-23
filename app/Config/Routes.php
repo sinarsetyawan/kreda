@@ -23,6 +23,9 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
 
     // Dashboard — semua role
     $routes->get('dashboard', 'Dashboard::index');
+    $routes->get('dashboard/monitoring/(:segment)', 'Dashboard::monitoring/$1');
+    $routes->get('dashboard/realisasi-data', 'Dashboard::realisasiData');
+    $routes->get('dashboard/komposisi-data', 'Dashboard::komposisiData');
 
     // Wilayah — dropdown alamat berjenjang (semua role login)
     $routes->get('wilayah/kota/(:segment)',      'Wilayah::kota/$1');
@@ -117,9 +120,11 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
 
         // Sales Pipeline (pengajuan draft, pra-prospek)
         $routes->get('pipeline-kredit',            'Prospek::pipeline');
+        $routes->get('pipeline-kredit/export',     'Prospek::exportPipeline');
 
         // Prospek (Pengajuan Kredit)
         $routes->get('prospek',                       'Prospek::index');
+        $routes->get('prospek/export',                'Prospek::exportIndex');
         $routes->get('prospek/promote/(:segment)',        'Prospek::promote/$1');
         $routes->get('prospek/create/(:segment)',         'Prospek::create/$1'); // debitur_id
         $routes->post('prospek/store',                'Prospek::store');
@@ -157,12 +162,14 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
 
         // Antrian pengajuan
         $routes->get('antrian',                            'Antrian::index');
+        $routes->get('antrian/export',                     'Antrian::exportAntrian');
         $routes->post('antrian/ambil/(:segment)',          'Antrian::ambil/$1');
         $routes->post('antrian/return-sales/(:segment)',   'Antrian::returnToSales/$1');
         $routes->get('antrian/view/(:segment)',            'Antrian::view/$1');
 
         // Riwayat pengajuan (read-only)
         $routes->get('riwayat',                            'Riwayat::index');
+        $routes->get('riwayat/export',                     'Riwayat::exportRiwayat');
 
         // Lembar Analisa 1 — Keuangan
         $routes->post('keuangan/store/(:segment)', 'AnalisaKeuangan::store/$1');
@@ -189,6 +196,7 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
     // ══════════════════════════════════════════════════════════
     $routes->group('pimpinan', ['filter' => 'role:pimpinan,admin', 'namespace' => 'App\Controllers\Pimpinan'], function (RouteCollection $routes) {
         $routes->get('antrian',                       'Antrian::index');
+        $routes->get('antrian/export',                'Antrian::exportAntrian');
         $routes->get('antrian/view/(:segment)',           'Antrian::view/$1');
         $routes->post('antrian/approve/(:segment)',       'Antrian::approve/$1');
         $routes->post('antrian/reject/(:segment)',        'Antrian::reject/$1');
@@ -196,6 +204,7 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
 
         // Riwayat pengajuan (read-only)
         $routes->get('riwayat',                           'Riwayat::index');
+        $routes->get('riwayat/export',                    'Riwayat::exportRiwayat');
     });
 
     // ══════════════════════════════════════════════════════════
@@ -205,21 +214,25 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
 
         // Jenjang 1: Admin (Kantor Pusat)
         $routes->get('ho/admin',                   'AdminReview::index',    ['filter' => 'role:admin']);
+        $routes->get('ho/admin/export',             'AdminReview::exportReview', ['filter' => 'role:admin']);
         $routes->get('ho/admin/view/(:segment)',   'AdminReview::view/$1',  ['filter' => 'role:admin']);
         $routes->post('ho/admin/proses/(:segment)','AdminReview::proses/$1',['filter' => 'role:admin']);
 
         // Jenjang 2: Reviewer
         $routes->get('ho/reviewer',                   'ReviewerReview::index',    ['filter' => 'role:reviewer,admin']);
+        $routes->get('ho/reviewer/export',            'ReviewerReview::exportReview', ['filter' => 'role:reviewer,admin']);
         $routes->get('ho/reviewer/view/(:segment)',   'ReviewerReview::view/$1',  ['filter' => 'role:reviewer,admin']);
         $routes->post('ho/reviewer/proses/(:segment)','ReviewerReview::proses/$1',['filter' => 'role:reviewer,admin']);
 
         // Jenjang 3: Pejabat Risk
         $routes->get('ho/risk',                   'RiskReview::index',    ['filter' => 'role:pejabat_risk,admin']);
+        $routes->get('ho/risk/export',             'RiskReview::exportReview', ['filter' => 'role:pejabat_risk,admin']);
         $routes->get('ho/risk/view/(:segment)',   'RiskReview::view/$1',  ['filter' => 'role:pejabat_risk,admin']);
         $routes->post('ho/risk/proses/(:segment)','RiskReview::proses/$1',['filter' => 'role:pejabat_risk,admin']);
 
         // Jenjang 4: Pejabat Bisnis
         $routes->get('ho/bisnis',                   'BisnisReview::index',    ['filter' => 'role:pejabat_bisnis,admin']);
+        $routes->get('ho/bisnis/export',             'BisnisReview::exportReview', ['filter' => 'role:pejabat_bisnis,admin']);
         $routes->get('ho/bisnis/view/(:segment)',   'BisnisReview::view/$1',  ['filter' => 'role:pejabat_bisnis,admin']);
         $routes->post('ho/bisnis/proses/(:segment)','BisnisReview::proses/$1',['filter' => 'role:pejabat_bisnis,admin']);
     });

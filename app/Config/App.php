@@ -16,7 +16,7 @@ class App extends BaseConfig
      *
      * E.g., http://example.com/
      */
-    public string $baseURL = 'http://localhost:888/';
+    public string $baseURL = 'http://localhost:8888/';
     // public string $baseURL = 'https://oxidizing-wrought-carded.ngrok-free.dev/';
 
     /**

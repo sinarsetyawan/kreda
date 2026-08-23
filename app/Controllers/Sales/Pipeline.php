@@ -21,8 +21,12 @@ class Pipeline extends BaseController
 
     public function index(): string
     {
-        $keyword = $this->request->getGet('q');
-        $rows    = $this->debiturModel->searchPaginate($keyword, 15);
+        $keyword  = $this->request->getGet('q');
+        $filterBy = $this->request->getGet('filter_by') ?: 'nama_lengkap';
+        $dari     = $this->request->getGet('dari');
+        $sampai   = $this->request->getGet('sampai');
+
+        $rows = $this->debiturModel->searchPaginate($keyword, $filterBy, $dari, $sampai, 15);
 
         return view('sales/pipeline/index', [
             'page_title'    => 'Data Debitur',
@@ -30,6 +34,9 @@ class Pipeline extends BaseController
             'rows'          => $rows,
             'pager'         => $this->debiturModel->pager,
             'keyword'       => $keyword,
+            'filterBy'      => $filterBy,
+            'dari'          => $dari,
+            'sampai'        => $sampai,
         ]);
     }
 

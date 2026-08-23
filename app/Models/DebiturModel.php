@@ -52,8 +52,13 @@ class DebiturModel extends Model
         return $debitur;
     }
 
-    public function searchPaginate(?string $keyword = null, int $perPage = 15)
+    public function searchPaginate(?string $keyword = null, string $filterBy = 'nama_lengkap', ?string $dari = null, ?string $sampai = null, int $perPage = 15)
     {
+        $allowedFilterBy = ['nama_lengkap', 'nik', 'no_hp'];
+        if (! in_array($filterBy, $allowedFilterBy, true)) {
+            $filterBy = 'nama_lengkap';
+        }
+
         // Plafond pengajuan terakhir per debitur (pengajuan dengan id terbesar, abaikan soft-deleted)
         $plafondSub = '(SELECT p.plafond_diajukan FROM pengajuan p '
                     . 'WHERE p.debitur_id = debitur.id AND p.deleted_at IS NULL '
@@ -63,11 +68,16 @@ class DebiturModel extends Model
                         ->join('master_jenis_usaha', 'master_jenis_usaha.id = debitur.jenis_usaha_id', 'left');
 
         if (! empty($keyword)) {
-            $builder->groupStart()
-                    ->like('debitur.nama_lengkap', $keyword)
-                    ->orLike('debitur.nik', $keyword)
-                    ->orLike('debitur.no_hp', $keyword)
-                    ->groupEnd();
+            // insensitiveSearch=true khusus nama_lengkap -> CI4 bungkus LOWER() di kedua sisi otomatis.
+            // Pakai named argument supaya tidak salah urut dengan $escape (parameter ke-4 like()).
+            $insensitive = $filterBy === 'nama_lengkap';
+            $builder->like('debitur.' . $filterBy, $keyword, 'both', insensitiveSearch: $insensitive);
+        }
+        if (! empty($dari)) {
+            $builder->where('debitur.created_at >=', $dari . ' 00:00:00');
+        }
+        if (! empty($sampai)) {
+            $builder->where('debitur.created_at <=', $sampai . ' 23:59:59');
         }
 
         return $builder->orderBy('debitur.id', 'DESC')->paginate($perPage);

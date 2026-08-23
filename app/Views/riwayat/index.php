@@ -13,11 +13,24 @@
                 <select name="status" class="px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white">
                     <option value="">— Semua Status —</option>
                     <?php foreach ($allowed as $s): ?>
-                    <option value="<?= $s ?>" <?= ($statusFilter === $s) ? 'selected' : '' ?>><?= $s ?></option>
+                    <option value="<?= $s ?>" <?= ($statusFilter === $s) ? 'selected' : '' ?>><?= esc(status_label($s)) ?></option>
                     <?php endforeach; ?>
                 </select>
-                <input type="text" name="q" value="<?= esc($keyword ?? '') ?>" placeholder="Cari No. Aplikasi / Nama / NIK..." class="px-3 py-2 text-sm border border-gray-200 rounded-lg w-64">
+                <select name="filter_by" class="px-2.5 py-2 text-sm border border-gray-200 rounded-lg bg-white">
+                    <option value="no_aplikasi" <?= ($filterBy ?? 'no_aplikasi') === 'no_aplikasi' ? 'selected' : '' ?>>No. Aplikasi</option>
+                    <option value="nama" <?= ($filterBy ?? '') === 'nama' ? 'selected' : '' ?>>Nama</option>
+                    <option value="nik" <?= ($filterBy ?? '') === 'nik' ? 'selected' : '' ?>>NIK</option>
+                </select>
+                <input type="text" name="q" value="<?= esc($keyword ?? '') ?>" placeholder="Kata kunci..." class="px-3 py-2 text-sm border border-gray-200 rounded-lg w-48">
+                <label class="text-xs text-gray-500">Submit:</label>
+                <input type="date" name="dari" value="<?= esc($dari ?? '') ?>" class="px-2 py-2 text-sm border border-gray-200 rounded-lg">
+                <span class="text-gray-400 text-xs">s.d.</span>
+                <input type="date" name="sampai" value="<?= esc($sampai ?? '') ?>" class="px-2 py-2 text-sm border border-gray-200 rounded-lg">
                 <button type="submit" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg text-sm"><i class="fa-solid fa-filter"></i></button>
+                <button type="submit" formaction="<?= base_url($export_url) ?>"
+                        class="bg-green-50 hover:bg-green-100 text-green-700 px-3 py-2 rounded-lg text-sm flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-excel"></i> Export Excel
+                </button>
             </form>
         </div>
 
@@ -52,7 +65,7 @@
                         <td class="px-3 py-2 text-gray-500 text-xs"><?= esc($r['submitted_at'] ? date('d/m/Y', strtotime($r['submitted_at'])) : '—') ?></td>
                         <td class="px-3 py-2">
                             <span class="text-[11px] font-bold px-2 py-0.5 rounded-full <?= status_badge_class($r['status']) ?>">
-                                <?= esc($r['status']) ?>
+                                <?= esc(status_label($r['status'])) ?>
                             </span>
                         </td>
                         <td class="px-3 py-2 text-right">

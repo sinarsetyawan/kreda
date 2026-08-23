@@ -2,69 +2,72 @@
 
 <?= $this->section('content') ?>
 <?php if (! function_exists('rp_ho')) { function rp_ho(int $v): string { return 'Rp ' . number_format($v, 0, ',', '.'); } } ?>
-<div class="p-4 sm:p-6 max-w-6xl mx-auto space-y-4">
+<div class="p-4 sm:p-6 space-y-4">
 
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <h2 class="text-base font-semibold text-gray-800">Antrian Review — <?= esc($cfg['label']) ?></h2>
-            <p class="text-xs text-gray-500">Pengajuan menunggu penilaian jenjang Anda.</p>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
+            <div>
+                <h2 class="text-base font-semibold text-gray-800">Antrian Review — <?= esc($cfg['label']) ?></h2>
+                <p class="text-xs text-gray-500">Total: <?= $pager->getTotal() ?? count($rows) ?> pengajuan</p>
+            </div>
+            <form method="get" class="flex flex-wrap items-center gap-2">
+                <select name="filter_by" class="px-2.5 py-2 text-sm border border-gray-200 rounded-lg bg-white">
+                    <option value="no_aplikasi" <?= ($filterBy ?? 'no_aplikasi') === 'no_aplikasi' ? 'selected' : '' ?>>No. Aplikasi</option>
+                    <option value="nama" <?= ($filterBy ?? '') === 'nama' ? 'selected' : '' ?>>Nama</option>
+                    <option value="nik" <?= ($filterBy ?? '') === 'nik' ? 'selected' : '' ?>>NIK</option>
+                </select>
+                <input type="text" name="q" value="<?= esc($keyword ?? '') ?>" placeholder="Kata kunci..." class="px-3 py-2 text-sm border border-gray-200 rounded-lg w-48">
+                <label class="text-xs text-gray-500">Submit:</label>
+                <input type="date" name="dari" value="<?= esc($dari ?? '') ?>" class="px-2 py-2 text-sm border border-gray-200 rounded-lg">
+                <span class="text-gray-400 text-xs">s.d.</span>
+                <input type="date" name="sampai" value="<?= esc($sampai ?? '') ?>" class="px-2 py-2 text-sm border border-gray-200 rounded-lg">
+                <button type="submit" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg text-sm"><i class="fa-solid fa-filter"></i></button>
+                <button type="submit" formaction="<?= base_url($route_base . '/export') ?>"
+                        class="bg-green-50 hover:bg-green-100 text-green-700 px-3 py-2 rounded-lg text-sm flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-excel"></i> Export Excel
+                </button>
+            </form>
         </div>
-        <form method="get" class="flex items-center gap-2 w-full sm:w-auto">
-            <input type="text" name="q" value="<?= esc($keyword ?? '') ?>" placeholder="Cari no. aplikasi / nama / NIK"
-                   class="px-3 py-2 border border-gray-200 rounded-lg text-sm w-full sm:w-64 focus:border-primary-500">
-            <button class="px-3 py-2 bg-primary-600 text-white rounded-lg text-sm shrink-0"><i class="fa-solid fa-magnifying-glass"></i></button>
-        </form>
-    </div>
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-x-auto">
-        <table class="w-full text-sm whitespace-nowrap">
-            <thead class="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider">
-                <tr>
-                    <th class="text-left px-4 py-3">No. Aplikasi</th>
-                    <th class="text-left px-4 py-3">Debitur</th>
-                    <th class="text-left px-4 py-3">Cabang</th>
-                    <th class="text-left px-4 py-3">Produk</th>
-                    <th class="text-right px-4 py-3">Plafond Rek.</th>
-                    <th class="text-center px-4 py-3">Aksi</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100">
-                <?php if (empty($rows)): ?>
-                <tr><td colspan="6" class="px-4 py-10 text-center text-gray-400">Tidak ada pengajuan pada antrian ini.</td></tr>
-                <?php else: foreach ($rows as $r): ?>
-                <tr class="hover:bg-gray-50">
-                    <td class="px-4 py-3 font-mono text-xs"><?= esc($r['no_aplikasi']) ?></td>
-                    <td class="px-4 py-3">
-                        <div class="font-medium text-gray-800"><?= esc($r['debitur_nama'] ?? '—') ?></div>
-                        <div class="text-xs text-gray-400 font-mono"><?= esc($r['nik'] ?? '') ?></div>
-                    </td>
-                    <td class="px-4 py-3"><?= esc($r['kode_cabang'] ?? '—') ?></td>
-                    <td class="px-4 py-3"><?= esc($r['produk_nama'] ?? '—') ?></td>
-                    <td class="px-4 py-3 text-right font-mono"><?= rp_ho((int) ($r['plafond_direkomendasikan'] ?? 0)) ?></td>
-                    <td class="px-4 py-3 text-center">
-                        <a href="<?= base_url($route_base . '/view/' . hid_encode((int) $r['id'])) ?>"
-                           class="inline-flex items-center gap-1 px-3 py-1.5 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-xs font-medium">
-                            <i class="fa-solid fa-clipboard-check"></i> Review
-                        </a>
-                    </td>
-                </tr>
-                <?php endforeach; endif; ?>
-            </tbody>
-        </table>
-    </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider">
+                    <tr>
+                        <th class="px-3 py-2 text-left">#</th>
+                        <th class="px-3 py-2 text-left">No. Aplikasi</th>
+                        <th class="px-3 py-2 text-left">Debitur</th>
+                        <th class="px-3 py-2 text-left">Cabang</th>
+                        <th class="px-3 py-2 text-left">Produk</th>
+                        <th class="px-3 py-2 text-right">Plafond Rek.</th>
+                        <th class="px-3 py-2 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <?php $no = ($pager->getCurrentPage() - 1) * 15 + 1; ?>
+                    <?php foreach ($rows as $r): ?>
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-3 py-2 text-gray-500"><?= $no++ ?></td>
+                        <td class="px-3 py-2 font-mono text-xs text-gray-700"><?= esc($r['no_aplikasi'] ?? '—') ?></td>
+                        <td class="px-3 py-2">
+                            <div class="font-medium text-gray-800"><?= esc($r['debitur_nama'] ?? '—') ?></div>
+                            <div class="text-xs text-gray-500 font-mono"><?= esc($r['nik'] ?? '') ?></div>
+                        </td>
+                        <td class="px-3 py-2 text-gray-700"><?= esc($r['kode_cabang'] ?? '—') ?></td>
+                        <td class="px-3 py-2 text-gray-700"><?= esc($r['produk_nama'] ?? '—') ?></td>
+                        <td class="px-3 py-2 text-right font-mono"><?= rp_ho((int) ($r['plafond_direkomendasikan'] ?? 0)) ?></td>
+                        <td class="px-3 py-2 text-right">
+                            <a href="<?= base_url($route_base . '/view/' . hid_encode((int) $r['id'])) ?>" class="inline-block px-2 py-1 text-xs bg-primary-600 text-white rounded hover:bg-primary-700" title="Review"><i class="fa-solid fa-clipboard-check"></i> Review</a>
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
+                    <?php if (empty($rows)): ?>
+                    <tr><td colspan="7" class="px-3 py-10 text-center text-gray-400 italic">Tidak ada pengajuan pada antrian ini.</td></tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
 
-    <?php if (isset($pager)): ?>
-    <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 px-1 text-sm">
-        <div class="text-xs text-gray-500 font-medium text-center sm:text-left order-2 sm:order-1">
-            Menampilkan halaman <span class="font-semibold text-gray-700"><?= $pager->getCurrentPage() ?></span> dari <span class="font-semibold text-gray-700"><?= $pager->getPageCount() ?></span>
-            <?php if (method_exists($pager, 'getTotal') && $pager->getTotal()): ?>
-                <span class="hidden sm:inline">&middot;</span> Total <span class="font-semibold text-gray-700"><?= $pager->getTotal() ?></span> pengajuan
-            <?php endif; ?>
-        </div>
-        <div class="flex justify-center sm:justify-end overflow-x-auto max-w-full order-1 sm:order-2">
-            <?= $pager->links() ?>
-        </div>
+        <div class="mt-4 flex justify-end"><?= $pager->links() ?></div>
     </div>
-    <?php endif; ?>
 </div>
 <?= $this->endSection() ?>

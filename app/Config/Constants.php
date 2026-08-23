@@ -78,5 +78,5 @@ defined('EXIT_DATABASE')       || define('EXIT_DATABASE', 8);       // database 
 defined('EXIT__AUTO_MIN')      || define('EXIT__AUTO_MIN', 9);      // lowest automatically-assigned error code
 defined('EXIT__AUTO_MAX')      || define('EXIT__AUTO_MAX', 125);    // highest automatically-assigned error code
 
-defined('APP_NAME') || define('APP_NAME', 'Mitra Rakyat Loan');
+defined('APP_NAME') || define('APP_NAME', 'Kredit Digital Andalan');
 defined('APP_VERSION') || define('APP_VERSION', '1.0.0');

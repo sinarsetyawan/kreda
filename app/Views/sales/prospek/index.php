@@ -16,8 +16,21 @@
                     <option value="<?= $s ?>" <?= ($statusFilter === $s) ? 'selected' : '' ?>><?= $s ?></option>
                     <?php endforeach; ?>
                 </select>
-                <input type="text" name="q" value="<?= esc($keyword ?? '') ?>" placeholder="Cari No. Aplikasi / Nama / NIK..." class="px-3 py-2 text-sm border border-gray-200 rounded-lg w-64">
+                <select name="filter_by" class="px-2.5 py-2 text-sm border border-gray-200 rounded-lg bg-white">
+                    <option value="no_aplikasi" <?= ($filterBy ?? 'no_aplikasi') === 'no_aplikasi' ? 'selected' : '' ?>>No. Aplikasi</option>
+                    <option value="nama" <?= ($filterBy ?? '') === 'nama' ? 'selected' : '' ?>>Nama</option>
+                    <option value="nik" <?= ($filterBy ?? '') === 'nik' ? 'selected' : '' ?>>NIK</option>
+                </select>
+                <input type="text" name="q" value="<?= esc($keyword ?? '') ?>" placeholder="Kata kunci..." class="px-3 py-2 text-sm border border-gray-200 rounded-lg w-48">
+                <label class="text-xs text-gray-500">Submit:</label>
+                <input type="date" name="dari" value="<?= esc($dari ?? '') ?>" class="px-2 py-2 text-sm border border-gray-200 rounded-lg">
+                <span class="text-gray-400 text-xs">s.d.</span>
+                <input type="date" name="sampai" value="<?= esc($sampai ?? '') ?>" class="px-2 py-2 text-sm border border-gray-200 rounded-lg">
                 <button type="submit" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg text-sm"><i class="fa-solid fa-filter"></i></button>
+                <button type="submit" formaction="<?= base_url('sales/prospek/export') ?>"
+                        class="bg-green-50 hover:bg-green-100 text-green-700 px-3 py-2 rounded-lg text-sm flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-excel"></i> Export Excel
+                </button>
             </form>
         </div>
 
@@ -32,6 +45,7 @@
                         <th class="px-3 py-2 text-right">Plafond</th>
                         <th class="px-3 py-2 text-right">Tenor</th>
                         <th class="px-3 py-2 text-left">Status</th>
+                        <th class="px-3 py-2 text-left">Tgl Submit</th>
                         <th class="px-3 py-2 text-right">Aksi</th>
                     </tr>
                 </thead>
@@ -53,6 +67,7 @@
                                 <?= esc($r['status']) ?>
                             </span>
                         </td>
+                        <td class="px-3 py-2 text-gray-500 text-xs"><?= esc($r['submitted_at'] ? date('d/m/Y', strtotime($r['submitted_at'])) : '—') ?></td>
                         <td class="px-3 py-2 text-right space-x-1">
                             <a href="<?= base_url('sales/prospek/view/' . hid_encode((int)$r['id'])) ?>" class="inline-block px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded hover:bg-gray-200" title="Detail"><i class="fa-solid fa-eye"></i></a>
                             <?php if (in_array($r['status'], ['DRAFT', 'PROSPEK', 'NEED_REVISION'], true)): ?>
@@ -65,7 +80,7 @@
                     </tr>
                     <?php endforeach; ?>
                     <?php if (empty($rows)): ?>
-                    <tr><td colspan="8" class="px-3 py-8 text-center text-gray-400 italic">Belum ada pengajuan. Buat dari halaman <a href="<?= base_url('sales/pipeline') ?>" class="text-primary-600 underline">Pipeline Debitur</a>.</td></tr>
+                    <tr><td colspan="9" class="px-3 py-8 text-center text-gray-400 italic">Belum ada pengajuan. Buat dari halaman <a href="<?= base_url('sales/pipeline') ?>" class="text-primary-600 underline">Pipeline Debitur</a>.</td></tr>
                     <?php endif; ?>
                 </tbody>
             </table>

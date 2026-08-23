@@ -29,6 +29,52 @@ class PengajuanModel extends Model
         'HO_ADMIN_REVIEW', 'HO_REVIEWER_REVIEW', 'HO_RISK_REVIEW', 'HO_BISNIS_REVIEW',
     ];
 
+    /** Semua kode status pengajuan yang valid di sistem (untuk riwayat penuh / dropdown filter lengkap). */
+    public const ALL_STATUSES = [
+        'DRAFT', 'PROSPEK', 'NEW_SUBMISSION', 'UNDER_REVIEW',
+        'NEED_REVISION', 'READY_TO_RECOMMEND', 'RECOMMENDED', 'RETURN_TO_ANALYST',
+        'HO_ADMIN_REVIEW', 'HO_REVIEWER_REVIEW', 'HO_RISK_REVIEW', 'HO_BISNIS_REVIEW',
+        'APPROVED', 'REJECTED', 'CANCEL',
+    ];
+
+    /** Pengelompokan status pengajuan menjadi 6 tahap funnel approval untuk monitoring dashboard. */
+    public const STAGE_GROUPS = [
+        'prospek'      => ['DRAFT', 'PROSPEK'],
+        'analis'       => ['NEW_SUBMISSION', 'UNDER_REVIEW', 'NEED_REVISION', 'RETURN_TO_ANALYST'],
+        'pimpinan'     => ['READY_TO_RECOMMEND', 'RECOMMENDED'],
+        'kantor_pusat' => ['HO_ADMIN_REVIEW', 'HO_REVIEWER_REVIEW', 'HO_RISK_REVIEW', 'HO_BISNIS_REVIEW'],
+        'approved'     => ['APPROVED'],
+        'rejected'     => ['REJECTED', 'CANCEL'],
+    ];
+
+    /** Status antrian analis: key tab lama => status. NEW_SUBMISSION = milik bersama se-cabang, sisanya milik analis yang ditugaskan. */
+    public const ANTRIAN_ANALIS_STATUS = [
+        'baru'    => 'NEW_SUBMISSION',
+        'proses'  => 'UNDER_REVIEW',
+        'return'  => 'RETURN_TO_ANALYST',
+        'selesai' => 'READY_TO_RECOMMEND',
+    ];
+
+    /** Status antrian analis yang hanya boleh dilihat analis yang ditugaskan. */
+    private const ANTRIAN_ANALIS_OWNED = ['UNDER_REVIEW', 'RETURN_TO_ANALYST', 'READY_TO_RECOMMEND'];
+
+    /** Key filter dropdown antrian pimpinan (nilai status utk 'approved' dihitung dinamis lewat ho_status_list()). */
+    public const ANTRIAN_PIMPINAN_KEYS = ['pending', 'approved', 'rejected', 'returned'];
+
+    /** Key yang hanya boleh dilihat pimpinan yang ditugaskan (assigned_pimpinan_id) — dan HANYA kalau bukan admin. */
+    private const ANTRIAN_PIMPINAN_OWNED = ['approved', 'rejected', 'returned'];
+
+    private function pimpinanStatusList(string $key): array
+    {
+        return match ($key) {
+            'pending'  => ['RECOMMENDED'],
+            'approved' => array_merge(ho_status_list(), ['APPROVED']),
+            'rejected' => ['REJECTED'],
+            'returned' => ['RETURN_TO_ANALYST'],
+            default    => [],
+        };
+    }
+
     protected $validationRules = [
         'debitur_id'       => 'required|integer',
         'cabang_id'        => 'required|integer',
@@ -77,12 +123,19 @@ class PengajuanModel extends Model
         return $row;
     }
 
-    public function paginateWithDebitur(?string $statusFilter = null, ?string $keyword = null, int $perPage = 15, ?int $cabangId = null)
+    private function buildWithDebiturQuery(?string $statusFilter, ?string $keyword, string $filterBy, ?string $dari, ?string $sampai, ?int $cabangId)
     {
+        $allowedFilterBy = ['no_aplikasi', 'nama', 'nik'];
+        if (! in_array($filterBy, $allowedFilterBy, true)) {
+            $filterBy = 'no_aplikasi';
+        }
+        $columnMap = ['no_aplikasi' => 'pengajuan.no_aplikasi', 'nama' => 'debitur.nama_lengkap', 'nik' => 'debitur.nik'];
+
         $builder = $this->select('pengajuan.*, debitur.nama_lengkap as debitur_nama, debitur.nik, debitur.klasifikasi_debitur, master_cabang.kode_cabang, master_produk_kredit.nama as produk_nama')
                         ->join('debitur', 'debitur.id = pengajuan.debitur_id', 'left')
                         ->join('master_cabang', 'master_cabang.id = pengajuan.cabang_id', 'left')
-                        ->join('master_produk_kredit', 'master_produk_kredit.id = pengajuan.produk_kredit_id', 'left');
+                        ->join('master_produk_kredit', 'master_produk_kredit.id = pengajuan.produk_kredit_id', 'left')
+                        ->where('pengajuan.deleted_at', null);
 
         if ($cabangId !== null) {
             $builder->where('pengajuan.cabang_id', $cabangId);
@@ -93,27 +146,51 @@ class PengajuanModel extends Model
         }
 
         if (! empty($keyword)) {
-            $builder->groupStart()
-                    ->like('pengajuan.no_aplikasi', $keyword)
-                    ->orLike('debitur.nama_lengkap', $keyword)
-                    ->orLike('debitur.nik', $keyword)
-                    ->groupEnd();
+            // insensitiveSearch hanya untuk kolom nama; no_aplikasi/nik dibiarkan LIKE biasa.
+            $builder->like($columnMap[$filterBy], $keyword, 'both', insensitiveSearch: $filterBy === 'nama');
         }
 
-        return $builder->orderBy('pengajuan.id', 'DESC')->paginate($perPage);
+        if (! empty($dari)) {
+            $builder->where('pengajuan.created_at >=', $dari . ' 00:00:00');
+        }
+        if (! empty($sampai)) {
+            $builder->where('pengajuan.created_at <=', $sampai . ' 23:59:59');
+        }
+
+        return $builder;
+    }
+
+    public function paginateWithDebitur(?string $statusFilter = null, ?string $keyword = null, string $filterBy = 'no_aplikasi', ?string $dari = null, ?string $sampai = null, int $perPage = 15, ?int $cabangId = null)
+    {
+        return $this->buildWithDebiturQuery($statusFilter, $keyword, $filterBy, $dari, $sampai, $cabangId)
+                    ->orderBy('pengajuan.id', 'DESC')->paginate($perPage);
+    }
+
+    /** Sama seperti paginateWithDebitur() tapi tanpa pager — untuk export Excel (semua baris yang match filter). */
+    public function allWithDebitur(?string $statusFilter, ?string $keyword, string $filterBy, ?string $dari, ?string $sampai, ?int $cabangId): array
+    {
+        return $this->buildWithDebiturQuery($statusFilter, $keyword, $filterBy, $dari, $sampai, $cabangId)
+                    ->orderBy('pengajuan.id', 'DESC')->get()->getResultArray();
     }
 
     /**
      * Riwayat pengajuan read-only: dibatasi ke daftar status yang diizinkan
      * (mis. per role), dengan opsi filter status tunggal, keyword, dan scope cabang.
      */
-    public function paginateRiwayat(array $allowedStatuses, ?string $statusFilter = null, ?string $keyword = null, int $perPage = 15, ?int $cabangId = null)
+    private function buildRiwayatQuery(array $allowedStatuses, ?string $statusFilter, ?string $keyword, ?int $cabangId, string $filterBy = 'no_aplikasi', ?string $dari = null, ?string $sampai = null)
     {
+        $allowedFilterBy = ['no_aplikasi', 'nama', 'nik'];
+        if (! in_array($filterBy, $allowedFilterBy, true)) {
+            $filterBy = 'no_aplikasi';
+        }
+        $columnMap = ['no_aplikasi' => 'pengajuan.no_aplikasi', 'nama' => 'debitur.nama_lengkap', 'nik' => 'debitur.nik'];
+
         $builder = $this->select('pengajuan.*, debitur.nama_lengkap as debitur_nama, debitur.nik, master_cabang.kode_cabang, master_produk_kredit.nama as produk_nama')
                         ->join('debitur', 'debitur.id = pengajuan.debitur_id', 'left')
                         ->join('master_cabang', 'master_cabang.id = pengajuan.cabang_id', 'left')
                         ->join('master_produk_kredit', 'master_produk_kredit.id = pengajuan.produk_kredit_id', 'left')
-                        ->whereIn('pengajuan.status', $allowedStatuses);
+                        ->whereIn('pengajuan.status', $allowedStatuses)
+                        ->where('pengajuan.deleted_at', null);
 
         if ($cabangId !== null) {
             $builder->where('pengajuan.cabang_id', $cabangId);
@@ -124,48 +201,414 @@ class PengajuanModel extends Model
         }
 
         if (! empty($keyword)) {
+            // insensitiveSearch hanya untuk kolom nama; no_aplikasi/nik dibiarkan LIKE biasa.
+            $builder->like($columnMap[$filterBy], $keyword, 'both', insensitiveSearch: $filterBy === 'nama');
+        }
+
+        if (! empty($dari)) {
+            $builder->where('pengajuan.submitted_at >=', $dari . ' 00:00:00');
+        }
+        if (! empty($sampai)) {
+            $builder->where('pengajuan.submitted_at <=', $sampai . ' 23:59:59');
+        }
+
+        return $builder;
+    }
+
+    public function paginateRiwayat(array $allowedStatuses, ?string $statusFilter = null, ?string $keyword = null, int $perPage = 15, ?int $cabangId = null, string $filterBy = 'no_aplikasi', ?string $dari = null, ?string $sampai = null)
+    {
+        return $this->buildRiwayatQuery($allowedStatuses, $statusFilter, $keyword, $cabangId, $filterBy, $dari, $sampai)
+                    ->orderBy('pengajuan.submitted_at', 'DESC')->paginate($perPage);
+    }
+
+    /** Sama seperti paginateRiwayat() tapi tanpa pager — untuk export Excel. */
+    public function allRiwayat(array $allowedStatuses, ?string $statusFilter, ?string $keyword, ?int $cabangId, string $filterBy, ?string $dari, ?string $sampai): array
+    {
+        return $this->buildRiwayatQuery($allowedStatuses, $statusFilter, $keyword, $cabangId, $filterBy, $dari, $sampai)
+                    ->orderBy('pengajuan.submitted_at', 'DESC')->get()->getResultArray();
+    }
+
+    private function buildAntrianAnalisQuery(?string $statusFilter, int $analisId, ?int $cabangId, ?string $keyword, string $filterBy, ?string $dari, ?string $sampai)
+    {
+        $allowedFilterBy = ['no_aplikasi', 'debitur', 'sales', 'nik'];
+        if (! in_array($filterBy, $allowedFilterBy, true)) {
+            $filterBy = 'no_aplikasi';
+        }
+        $columnMap = [
+            'no_aplikasi' => 'pengajuan.no_aplikasi',
+            'debitur'     => 'debitur.nama_lengkap',
+            'sales'       => 'users.nama_lengkap',
+            'nik'         => 'debitur.nik',
+        ];
+
+        $builder = $this->select('pengajuan.*, debitur.nama_lengkap as debitur_nama, debitur.nik, debitur.no_hp as debitur_hp, master_cabang.kode_cabang, master_produk_kredit.nama as produk_nama, users.nama_lengkap as sales_nama')
+                        ->join('debitur', 'debitur.id = pengajuan.debitur_id', 'left')
+                        ->join('master_cabang', 'master_cabang.id = pengajuan.cabang_id', 'left')
+                        ->join('master_produk_kredit', 'master_produk_kredit.id = pengajuan.produk_kredit_id', 'left')
+                        ->join('users', 'users.id = pengajuan.created_by', 'left')
+                        ->where('pengajuan.deleted_at', null);
+
+        if ($cabangId !== null) {
+            $builder->where('pengajuan.cabang_id', $cabangId);
+        }
+
+        if (! empty($statusFilter)) {
+            $builder->where('pengajuan.status', $statusFilter);
+            if (in_array($statusFilter, self::ANTRIAN_ANALIS_OWNED, true)) {
+                $builder->where('pengajuan.assigned_analis_id', $analisId);
+            }
+        } else {
+            // "Semua Status" = gabungan aturan tab lama
             $builder->groupStart()
-                    ->like('pengajuan.no_aplikasi', $keyword)
-                    ->orLike('debitur.nama_lengkap', $keyword)
-                    ->orLike('debitur.nik', $keyword)
+                        ->where('pengajuan.status', 'NEW_SUBMISSION')
+                        ->orGroupStart()
+                            ->whereIn('pengajuan.status', self::ANTRIAN_ANALIS_OWNED)
+                            ->where('pengajuan.assigned_analis_id', $analisId)
+                        ->groupEnd()
                     ->groupEnd();
         }
 
-        return $builder->orderBy('pengajuan.submitted_at', 'DESC')->paginate($perPage);
+        if (! empty($keyword)) {
+            // insensitiveSearch untuk kolom nama (debitur/sales); no_aplikasi & nik LIKE biasa.
+            $builder->like($columnMap[$filterBy], $keyword, 'both', insensitiveSearch: in_array($filterBy, ['debitur', 'sales'], true));
+        }
+        if (! empty($dari)) {
+            $builder->where('pengajuan.submitted_at >=', $dari . ' 00:00:00');
+        }
+        if (! empty($sampai)) {
+            $builder->where('pengajuan.submitted_at <=', $sampai . ' 23:59:59');
+        }
+
+        return $builder;
     }
 
-    /**
-     * Hitung jumlah pengajuan per kelompok status (untuk grafik dashboard),
-     * opsional difilter per cabang. Mengembalikan jumlah + persentase.
-     */
-    public function countByStatus(?int $cabangId = null): array
+    public function paginateAntrianAnalis(?string $statusFilter, int $analisId, ?int $cabangId, ?string $keyword, string $filterBy, ?string $dari, ?string $sampai, int $perPage = 15)
     {
-        $base = function () use ($cabangId) {
-            $b = $this->builder()->where('deleted_at', null);
+        return $this->buildAntrianAnalisQuery($statusFilter, $analisId, $cabangId, $keyword, $filterBy, $dari, $sampai)
+                    ->orderBy('pengajuan.submitted_at', 'ASC')->paginate($perPage);
+    }
+
+    /** Sama seperti paginateAntrianAnalis() tapi tanpa pager — untuk export Excel. */
+    public function allAntrianAnalis(?string $statusFilter, int $analisId, ?int $cabangId, ?string $keyword, string $filterBy, ?string $dari, ?string $sampai): array
+    {
+        return $this->buildAntrianAnalisQuery($statusFilter, $analisId, $cabangId, $keyword, $filterBy, $dari, $sampai)
+                    ->orderBy('pengajuan.submitted_at', 'ASC')->get()->getResultArray();
+    }
+
+    /** Jumlah per status untuk label dropdown (abaikan keyword/tanggal — angka "apa yang menunggu"). */
+    public function countAntrianAnalis(int $analisId, ?int $cabangId): array
+    {
+        $counts = [];
+        foreach (self::ANTRIAN_ANALIS_STATUS as $key => $status) {
+            $b = $this->where('status', $status);
             if ($cabangId !== null) {
                 $b->where('cabang_id', $cabangId);
             }
-            return $b;
-        };
+            if (in_array($status, self::ANTRIAN_ANALIS_OWNED, true)) {
+                $b->where('assigned_analis_id', $analisId);
+            }
+            $counts[$key] = $b->countAllResults();
+        }
 
-        $prospek  = (clone $base())->whereIn('status', self::STATUS_PROSPEK)->countAllResults();
-        $approve  = (clone $base())->where('status', 'APPROVED')->countAllResults();
-        $ditolak  = (clone $base())->where('status', 'REJECTED')->countAllResults();
-        $total    = $prospek + $approve + $ditolak;
+        return $counts;
+    }
 
-        $pct = static fn (int $n): float => $total > 0 ? round($n / $total * 100, 1) : 0.0;
-
-        return [
-            'prospek'  => $prospek,
-            'approve'  => $approve,
-            'ditolak'  => $ditolak,
-            'total'    => $total,
-            'pct'      => [
-                'prospek' => $pct($prospek),
-                'approve' => $pct($approve),
-                'ditolak' => $pct($ditolak),
-            ],
+    private function buildAntrianPimpinanQuery(?string $statusKey, int $pimpinanId, bool $applyOwnership, ?int $cabangId, ?string $keyword, string $filterBy, ?string $dari, ?string $sampai)
+    {
+        $allowedFilterBy = ['no_aplikasi', 'debitur', 'analis', 'nik'];
+        if (! in_array($filterBy, $allowedFilterBy, true)) {
+            $filterBy = 'no_aplikasi';
+        }
+        $columnMap = [
+            'no_aplikasi' => 'pengajuan.no_aplikasi',
+            'debitur'     => 'debitur.nama_lengkap',
+            'analis'      => 'ua.nama_lengkap',
+            'nik'         => 'debitur.nik',
         ];
+
+        $builder = $this->select('pengajuan.*, debitur.nama_lengkap as debitur_nama, debitur.nik, master_cabang.kode_cabang, master_produk_kredit.nama as produk_nama, mak.plafond_direkomendasikan, mak.submitted_at as mak_submitted, ua.nama_lengkap as analis_nama')
+                        ->join('debitur', 'debitur.id = pengajuan.debitur_id', 'left')
+                        ->join('master_cabang', 'master_cabang.id = pengajuan.cabang_id', 'left')
+                        ->join('master_produk_kredit', 'master_produk_kredit.id = pengajuan.produk_kredit_id', 'left')
+                        ->join('mak', 'mak.pengajuan_id = pengajuan.id', 'left')
+                        ->join('users ua', 'ua.id = pengajuan.assigned_analis_id', 'left')
+                        ->where('pengajuan.deleted_at', null);
+
+        if ($cabangId !== null) {
+            $builder->where('pengajuan.cabang_id', $cabangId);
+        }
+
+        if (! empty($statusKey)) {
+            $builder->whereIn('pengajuan.status', $this->pimpinanStatusList($statusKey));
+            if ($applyOwnership && in_array($statusKey, self::ANTRIAN_PIMPINAN_OWNED, true)) {
+                $builder->where('pengajuan.assigned_pimpinan_id', $pimpinanId);
+            }
+        } else {
+            // "Semua Status" = gabungan aturan tab lama
+            $ownedStatuses = array_merge(
+                $this->pimpinanStatusList('approved'),
+                $this->pimpinanStatusList('rejected'),
+                $this->pimpinanStatusList('returned')
+            );
+            $builder->groupStart()
+                        ->whereIn('pengajuan.status', $this->pimpinanStatusList('pending'));
+            if ($applyOwnership) {
+                $builder->orGroupStart()
+                            ->whereIn('pengajuan.status', $ownedStatuses)
+                            ->where('pengajuan.assigned_pimpinan_id', $pimpinanId)
+                        ->groupEnd();
+            } else {
+                $builder->orWhereIn('pengajuan.status', $ownedStatuses);
+            }
+            $builder->groupEnd();
+        }
+
+        if (! empty($keyword)) {
+            // insensitiveSearch untuk kolom nama (debitur/analis); no_aplikasi & nik LIKE biasa.
+            $builder->like($columnMap[$filterBy], $keyword, 'both', insensitiveSearch: in_array($filterBy, ['debitur', 'analis'], true));
+        }
+        if (! empty($dari)) {
+            $builder->where('mak.submitted_at >=', $dari . ' 00:00:00');
+        }
+        if (! empty($sampai)) {
+            $builder->where('mak.submitted_at <=', $sampai . ' 23:59:59');
+        }
+
+        return $builder;
+    }
+
+    public function paginateAntrianPimpinan(?string $statusKey, int $pimpinanId, bool $applyOwnership, ?int $cabangId, ?string $keyword, string $filterBy, ?string $dari, ?string $sampai, int $perPage = 15)
+    {
+        return $this->buildAntrianPimpinanQuery($statusKey, $pimpinanId, $applyOwnership, $cabangId, $keyword, $filterBy, $dari, $sampai)
+                    ->orderBy('mak.submitted_at', 'ASC')->paginate($perPage);
+    }
+
+    /** Sama seperti paginateAntrianPimpinan() tapi tanpa pager — untuk export Excel. */
+    public function allAntrianPimpinan(?string $statusKey, int $pimpinanId, bool $applyOwnership, ?int $cabangId, ?string $keyword, string $filterBy, ?string $dari, ?string $sampai): array
+    {
+        return $this->buildAntrianPimpinanQuery($statusKey, $pimpinanId, $applyOwnership, $cabangId, $keyword, $filterBy, $dari, $sampai)
+                    ->orderBy('mak.submitted_at', 'ASC')->get()->getResultArray();
+    }
+
+    /** Jumlah per key untuk label dropdown. */
+    public function countAntrianPimpinan(int $pimpinanId, bool $applyOwnership, ?int $cabangId): array
+    {
+        $counts = [];
+        foreach (self::ANTRIAN_PIMPINAN_KEYS as $key) {
+            $b = $this->whereIn('status', $this->pimpinanStatusList($key));
+            if ($cabangId !== null) {
+                $b->where('cabang_id', $cabangId);
+            }
+            if ($applyOwnership && in_array($key, self::ANTRIAN_PIMPINAN_OWNED, true)) {
+                $b->where('assigned_pimpinan_id', $pimpinanId);
+            }
+            $counts[$key] = $b->countAllResults();
+        }
+        return $counts;
+    }
+
+    private function buildHoReviewQuery(string $status, ?string $keyword, string $filterBy, ?string $dari = null, ?string $sampai = null)
+    {
+        $allowedFilterBy = ['no_aplikasi', 'nama', 'nik'];
+        if (! in_array($filterBy, $allowedFilterBy, true)) {
+            $filterBy = 'no_aplikasi';
+        }
+        $columnMap = [
+            'no_aplikasi' => 'pengajuan.no_aplikasi',
+            'nama'        => 'debitur.nama_lengkap',
+            'nik'         => 'debitur.nik',
+        ];
+
+        $builder = $this->select('pengajuan.*, debitur.nama_lengkap as debitur_nama, debitur.nik, master_cabang.kode_cabang, master_produk_kredit.nama as produk_nama, mak.plafond_direkomendasikan')
+                        ->join('debitur', 'debitur.id = pengajuan.debitur_id', 'left')
+                        ->join('master_cabang', 'master_cabang.id = pengajuan.cabang_id', 'left')
+                        ->join('master_produk_kredit', 'master_produk_kredit.id = pengajuan.produk_kredit_id', 'left')
+                        ->join('mak', 'mak.pengajuan_id = pengajuan.id', 'left')
+                        ->where('pengajuan.status', $status)
+                        ->where('pengajuan.deleted_at', null);
+
+        if (! empty($keyword)) {
+            // insensitiveSearch hanya untuk kolom nama; no_aplikasi & nik LIKE biasa.
+            $builder->like($columnMap[$filterBy], $keyword, 'both', insensitiveSearch: $filterBy === 'nama');
+        }
+        if (! empty($dari)) {
+            $builder->where('pengajuan.submitted_at >=', $dari . ' 00:00:00');
+        }
+        if (! empty($sampai)) {
+            $builder->where('pengajuan.submitted_at <=', $sampai . ' 23:59:59');
+        }
+
+        return $builder;
+    }
+
+    public function paginateHoReview(string $status, ?string $keyword, string $filterBy, ?string $dari, ?string $sampai, int $perPage = 15)
+    {
+        return $this->buildHoReviewQuery($status, $keyword, $filterBy, $dari, $sampai)
+                    ->orderBy('pengajuan.submitted_at', 'ASC')->paginate($perPage);
+    }
+
+    /** Sama seperti paginateHoReview() tapi tanpa pager — untuk export Excel. */
+    public function allHoReview(string $status, ?string $keyword, string $filterBy, ?string $dari, ?string $sampai): array
+    {
+        return $this->buildHoReviewQuery($status, $keyword, $filterBy, $dari, $sampai)
+                    ->orderBy('pengajuan.submitted_at', 'ASC')->get()->getResultArray();
+    }
+
+    /**
+     * Hitung jumlah pengajuan per tahap funnel (untuk monitoring dashboard),
+     * opsional difilter per cabang. Mengembalikan jumlah + persentase per tahap + total.
+     */
+    public function countByStage(?int $cabangId = null): array
+    {
+        $counts = [];
+        $total  = 0;
+
+        foreach (self::STAGE_GROUPS as $stage => $statuses) {
+            $builder = $this->whereIn('status', $statuses);
+            if ($cabangId !== null) {
+                $builder->where('cabang_id', $cabangId);
+            }
+            $counts[$stage] = $builder->countAllResults();
+            $total += $counts[$stage];
+        }
+
+        $pct = [];
+        foreach ($counts as $stage => $n) {
+            $pct[$stage] = $total > 0 ? round($n / $total * 100, 1) : 0.0;
+        }
+
+        return ['counts' => $counts, 'pct' => $pct, 'total' => $total];
+    }
+
+    /**
+     * Hitung jumlah pengajuan pada satu tahap funnel, dengan filter tanggal submit
+     * (untuk info jumlah halaman paging modal monitoring dashboard).
+     */
+    public function countByStageFiltered(string $stage, ?int $cabangId, ?string $dari, ?string $sampai): int
+    {
+        $statuses = self::STAGE_GROUPS[$stage] ?? null;
+        if ($statuses === null) {
+            return 0;
+        }
+
+        $builder = $this->whereIn('status', $statuses);
+        if ($cabangId !== null) {
+            $builder->where('cabang_id', $cabangId);
+        }
+        if (! empty($dari)) {
+            $builder->where('submitted_at >=', $dari . ' 00:00:00');
+        }
+        if (! empty($sampai)) {
+            $builder->where('submitted_at <=', $sampai . ' 23:59:59');
+        }
+
+        return $builder->countAllResults();
+    }
+
+    /**
+     * Daftar pengajuan pada satu tahap funnel, untuk preview modal dashboard.
+     * Mendukung paging ($limit/$page) dan filter rentang tanggal submit.
+     */
+    public function listByStage(string $stage, ?int $cabangId = null, int $limit = 10, int $page = 1, ?string $dari = null, ?string $sampai = null): array
+    {
+        $statuses = self::STAGE_GROUPS[$stage] ?? null;
+        if ($statuses === null) {
+            return [];
+        }
+
+        $builder = $this->select('pengajuan.*, debitur.nama_lengkap as debitur_nama, debitur.nik, master_cabang.nama_cabang, master_cabang.kode_cabang, master_produk_kredit.nama as produk_nama')
+                        ->join('debitur', 'debitur.id = pengajuan.debitur_id', 'left')
+                        ->join('master_cabang', 'master_cabang.id = pengajuan.cabang_id', 'left')
+                        ->join('master_produk_kredit', 'master_produk_kredit.id = pengajuan.produk_kredit_id', 'left')
+                        ->whereIn('pengajuan.status', $statuses)
+                        ->where('pengajuan.deleted_at', null);
+
+        if ($cabangId !== null) {
+            $builder->where('pengajuan.cabang_id', $cabangId);
+        }
+        if (! empty($dari)) {
+            $builder->where('pengajuan.submitted_at >=', $dari . ' 00:00:00');
+        }
+        if (! empty($sampai)) {
+            $builder->where('pengajuan.submitted_at <=', $sampai . ' 23:59:59');
+        }
+
+        $offset = max(0, ($page - 1) * $limit);
+
+        return $builder->orderBy('pengajuan.submitted_at', 'DESC')->limit($limit, $offset)->get()->getResultArray();
+    }
+
+    /**
+     * Total realisasi (SUM plafond_diajukan) per bulan, dari status_history
+     * dengan status_to = APPROVED. N bulan terakhir termasuk bulan ini,
+     * bulan tanpa realisasi diisi 0 (bukan diloncati).
+     */
+    public function realisasiPerBulan(?int $cabangId, int $months = 6): array
+    {
+        $bulanIndo = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+        $start = new \DateTime('first day of this month');
+        $start->modify('-' . ($months - 1) . ' months');
+
+        $builder = $this->db->table('status_history sh')
+            ->select("to_char(sh.changed_at, 'YYYY-MM') as ym, SUM(p.plafond_diajukan) as total")
+            ->join('pengajuan p', 'p.id = sh.pengajuan_id', 'inner')
+            ->where('sh.status_to', 'APPROVED')
+            ->where('p.deleted_at', null)
+            ->where('sh.changed_at >=', $start->format('Y-m-01 00:00:00'))
+            ->groupBy('ym');
+
+        if ($cabangId !== null) {
+            $builder->where('p.cabang_id', $cabangId);
+        }
+
+        $map = [];
+        foreach ($builder->get()->getResultArray() as $r) {
+            $map[$r['ym']] = (float) $r['total'];
+        }
+
+        $labels = [];
+        $data   = [];
+        $cursor = clone $start;
+        for ($i = 0; $i < $months; $i++) {
+            $labels[] = $bulanIndo[(int) $cursor->format('n') - 1];
+            $data[]   = $map[$cursor->format('Y-m')] ?? 0;
+            $cursor->modify('+1 month');
+        }
+
+        return ['labels' => $labels, 'data' => $data];
+    }
+
+    /**
+     * Komposisi jumlah pengajuan per produk kredit, berdasarkan submitted_at
+     * dalam rentang tanggal (inklusif).
+     */
+    public function komposisiByProduk(?int $cabangId, string $dari, string $sampai): array
+    {
+        $builder = $this->select('master_produk_kredit.nama as produk_nama, COUNT(pengajuan.id) as jumlah')
+                        ->join('master_produk_kredit', 'master_produk_kredit.id = pengajuan.produk_kredit_id', 'left')
+                        ->where('pengajuan.deleted_at', null)
+                        ->where('pengajuan.submitted_at >=', $dari . ' 00:00:00')
+                        ->where('pengajuan.submitted_at <=', $sampai . ' 23:59:59')
+                        ->groupBy('master_produk_kredit.nama');
+
+        if ($cabangId !== null) {
+            $builder->where('pengajuan.cabang_id', $cabangId);
+        }
+
+        $rows  = $builder->get()->getResultArray();
+        $total = array_sum(array_column($rows, 'jumlah'));
+
+        $labels = [];
+        $data   = [];
+        $pct    = [];
+        foreach ($rows as $r) {
+            $labels[] = $r['produk_nama'] ?? 'Lainnya';
+            $data[]   = (int) $r['jumlah'];
+            $pct[]    = $total > 0 ? round($r['jumlah'] / $total * 100, 1) : 0.0;
+        }
+
+        return ['labels' => $labels, 'data' => $data, 'pct' => $pct, 'total' => $total];
     }
 
     /**

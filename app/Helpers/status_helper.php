@@ -202,12 +202,21 @@ if (! function_exists('status_label')) {
     function status_label(string $status): string
     {
         return match ($status) {
+            'DRAFT'              => 'Draft (Belum Diajukan)',
+            'PROSPEK'            => 'Prospek',
+            'NEW_SUBMISSION'     => 'Pengajuan Baru',
+            'UNDER_REVIEW'       => 'Sedang Dianalisa',
+            'NEED_REVISION'      => 'Perlu Revisi',
+            'READY_TO_RECOMMEND' => 'Siap Direkomendasikan',
+            'RECOMMENDED'        => 'Direkomendasikan Pimpinan',
             'HO_ADMIN_REVIEW'    => 'Review Admin (Pusat)',
             'HO_REVIEWER_REVIEW' => 'Review Reviewer',
             'HO_RISK_REVIEW'     => 'Review Pejabat Risk',
             'HO_BISNIS_REVIEW'   => 'Review Pejabat Bisnis',
             'RETURN_TO_ANALYST'  => 'Dikembalikan ke Analis',
-            'READY_TO_RECOMMEND' => 'Siap Direkomendasikan',
+            'APPROVED'           => 'Disetujui',
+            'REJECTED'           => 'Ditolak',
+            'CANCEL'             => 'Dibatalkan',
             default              => ucwords(strtolower(str_replace('_', ' ', $status))),
         };
     }
