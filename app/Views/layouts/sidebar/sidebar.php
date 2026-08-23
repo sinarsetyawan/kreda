@@ -5,7 +5,7 @@
 
     <!-- ── Brand ── -->
     <div class="brand-wrap flex items-center gap-3 px-5 py-[18px] border-b border-gray-100 flex-shrink-0">
-        <img src="<?= base_url('assets/logo_brand.png') ?>" alt="<?= APP_NAME ?>"
+        <img src="<?= base_url('assets/logo_brand.webp') ?>" alt="<?= APP_NAME ?>"
              class="brand-logo h-9 w-auto object-contain flex-shrink-0">
     </div>
 

@@ -5,42 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login — <?= APP_NAME ?></title>
     <meta name="description" content="Halaman login sistem <?= APP_NAME ?>">
-    <link rel="icon" type="image/png" href="<?= base_url('assets/logo_brand.png') ?>">
+    <link rel="icon" type="image/webp" href="<?= base_url('assets/logo_brand.webp') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/custom/fonts/inter/inter.css') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/custom/css/style.css') ?>">
 </head>
-<body>
-
-<!-- Background silk waves -->
-<div class="bg-silk">
-    <svg viewBox="0 0 800 1200" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-            <linearGradient id="silkGrad1" x1="0" y1="1" x2="1" y2="0">
-                <stop offset="0%"   stop-color="#ffffff" stop-opacity="0.7"/>
-                <stop offset="100%" stop-color="#cfe6ff" stop-opacity="0"/>
-            </linearGradient>
-            <linearGradient id="silkGrad2" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%"   stop-color="#ffffff" stop-opacity="0.5"/>
-                <stop offset="100%" stop-color="#a9d0f2" stop-opacity="0"/>
-            </linearGradient>
-            <linearGradient id="silkGrad3" x1="1" y1="0" x2="0" y2="1">
-                <stop offset="0%"   stop-color="#eaf5ff" stop-opacity="0.55"/>
-                <stop offset="100%" stop-color="#bfe0ff" stop-opacity="0"/>
-            </linearGradient>
-            <filter id="silkBlur" x="-20%" y="-20%" width="140%" height="140%">
-                <feGaussianBlur stdDeviation="6"/>
-            </filter>
-        </defs>
-        <g filter="url(#silkBlur)">
-            <path class="silk silk-1" fill="url(#silkGrad1)"
-                  d="M-100 620 C 180 360, 420 760, 900 300 L 900 -50 L -100 -50 Z"/>
-            <path class="silk silk-2" fill="url(#silkGrad2)"
-                  d="M-100 820 C 220 560, 480 940, 900 520 C 620 780, 300 720, -100 1000 Z"/>
-            <path class="silk silk-3" fill="url(#silkGrad3)"
-                  d="M-100 1080 C 240 820, 520 1160, 900 760 L 900 1250 L -100 1250 Z"/>
-        </g>
-    </svg>
-</div>
+<body class="<?= request()->getUserAgent()->isMobile() ? 'bg-mobile' : 'bg-desktop' ?>">
 
 <!-- Main Login Card -->
 <div class="login-wrapper">
@@ -48,7 +17,7 @@
 
         <!-- Header -->
         <div class="login-header">
-            <img src="<?= base_url('assets/logo_brand.png') ?>" alt="<?= APP_NAME ?>" class="login-logo">
+            <img src="<?= base_url('assets/logo_brand.webp') ?>" alt="<?= APP_NAME ?>" class="login-logo">
 
             <h1 class="login-title">Selamat Datang</h1>
             <p class="login-subtitle">Masuk ke Sistem <?= APP_NAME ?></p>

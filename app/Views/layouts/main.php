@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= $page_title ?? 'Dashboard' ?> — <?= APP_NAME ?></title>
-    <link rel="icon" type="image/png" href="<?= base_url('assets/logo_brand.png') ?>">
+    <link rel="icon" type="image/webp" href="<?= base_url('assets/logo_brand.webp') ?>">
 
     <!-- ① Inter Font — lokal (300–700) -->
     <link rel="stylesheet" href="<?= base_url('assets/custom/fonts/inter/inter.css') ?>">

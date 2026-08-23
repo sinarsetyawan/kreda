@@ -36,10 +36,22 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(160deg, #d9ebfb 0%, #a9d0f2 45%, #4f93de 100%);
+    background-color: #4f93de;
+    background-size: cover;
+    background-repeat: no-repeat;
     background-attachment: fixed;
     position: relative;
     overflow: hidden;
+}
+
+body.bg-mobile {
+    background-image: url('../../bg_kreda.webp');
+    background-position: center bottom;
+}
+
+body.bg-desktop {
+    background-image: url('../../bg_ls.webp');
+    background-position: center;
 }
 
 /* ========== SILK WAVE BACKGROUND ========== */

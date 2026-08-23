@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lupa Password — <?= APP_NAME ?></title>
     <meta name="description" content="Reset password sistem <?= APP_NAME ?>">
-    <link rel="icon" type="image/png" href="<?= base_url('assets/logo_brand.png') ?>">
+    <link rel="icon" type="image/webp" href="<?= base_url('assets/logo_brand.webp') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/custom/fonts/inter/inter.css') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/custom/css/style.css') ?>">
 </head>
-<body>
+<body class="<?= request()->getUserAgent()->isMobile() ? 'bg-mobile' : 'bg-desktop' ?>">
 
 <!-- Background layers -->
 <div class="bg-canvas">
@@ -26,7 +26,7 @@
 
         <!-- Header -->
         <div class="login-header">
-            <img src="<?= base_url('assets/logo_brand.png') ?>" alt="<?= APP_NAME ?>" class="login-logo">
+            <img src="<?= base_url('assets/logo_brand.webp') ?>" alt="<?= APP_NAME ?>" class="login-logo">
             <h1 class="login-title">Lupa Password</h1>
             <p class="login-subtitle">Masukkan email terdaftar untuk menerima link reset</p>
         </div>
