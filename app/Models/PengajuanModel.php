@@ -123,6 +123,117 @@ class PengajuanModel extends Model
         return $row;
     }
 
+    /**
+     * Hapus permanen satu pengajuan beserta SEMUA data anaknya (agunan + sub-tabelnya,
+     * mak, dokumen, review_penilaian + item, riwayat, dst). Tidak menyentuh data debitur
+     * (`debitur` / `pasangan_debitur`) sama sekali — debitur adalah data milik nasabah,
+     * bukan milik pengajuan, dan tetap harus ada meski pengajuannya dihapus.
+     *
+     * Dijalankan dalam satu transaction: kalau ada langkah yang gagal, semua di-rollback
+     * supaya tidak ada data anak yang "setengah terhapus".
+     */
+    public function deleteWithRelations(int $pengajuanId): bool
+    {
+        $pengajuan = $this->find($pengajuanId);
+        if ($pengajuan === null) {
+            return false;
+        }
+
+        $db = $this->db;
+        $db->transStart();
+
+        $agunanModel           = new AgunanModel();
+        $detailTanahModel      = new DetailAgunanTanahModel();
+        $detailBangunanModel   = new DetailAgunanBangunanModel();
+        $detailKendaraanModel  = new DetailAgunanKendaraanModel();
+        $sertifikatModel       = new SertifikatAgunanModel();
+        $pbgModel              = new PbgAgunanModel();
+        $pembandingModel       = new PembandingAgunanModel();
+        $batjModel             = new BeritaAcaraTaksasiModel();
+        $dokumenKendaraanModel = new DokumenAgunanKendaraanModel();
+        $reviewPenilaianModel  = new ReviewPenilaianModel();
+        $reviewItemModel       = new ReviewPenilaianItemModel();
+        $dokumenUploadModel    = new DokumenUploadModel();
+
+        // 1) Agunan + seluruh sub-tabelnya (anak-bertingkat, harus dihapus dari yang paling dalam dulu).
+        foreach ($agunanModel->findByPengajuan($pengajuanId) as $agunan) {
+            $agunanId = (int) $agunan['id'];
+
+            $detailTanah = $detailTanahModel->findByAgunan($agunanId);
+            if ($detailTanah !== null) {
+                $sertifikatModel->where('detail_agunan_id', $detailTanah['id'])->delete();
+                $pbgModel->where('detail_agunan_id', $detailTanah['id'])->delete();
+                $pembandingModel->where('detail_agunan_id', $detailTanah['id'])->delete();
+                $detailTanahModel->delete($detailTanah['id']);
+            }
+
+            $detailBangunanModel->where('agunan_id', $agunanId)->delete();
+            $batjModel->where('agunan_id', $agunanId)->delete();
+            $detailKendaraanModel->where('agunan_id', $agunanId)->delete();
+
+            foreach ($dokumenKendaraanModel->getByAgunan($agunanId) as $dok) {
+                $fullPath = WRITEPATH . $dok['file_path'];
+                if (is_file($fullPath)) {
+                    @unlink($fullPath);
+                }
+                audit_log('dokumen_agunan_kendaraan', (int) $dok['id'], 'delete', $dok, null);
+            }
+            $dokumenKendaraanModel->where('agunan_id', $agunanId)->delete();
+
+            $agunanModel->delete($agunanId);
+            audit_log('agunan', $agunanId, 'delete', $agunan, null);
+        }
+
+        // 2) Review penilaian (HO) + item-nya.
+        foreach ($reviewPenilaianModel->where('pengajuan_id', $pengajuanId)->findAll() as $penilaian) {
+            $reviewItemModel->where('penilaian_id', $penilaian['id'])->delete();
+            $reviewPenilaianModel->delete($penilaian['id']);
+            audit_log('review_penilaian', (int) $penilaian['id'], 'delete', $penilaian, null);
+        }
+
+        // 3) Tabel anak langsung lainnya (tanpa file fisik, tanpa anak lebih lanjut).
+        (new KeputusanPimpinanModel())->where('pengajuan_id', $pengajuanId)->delete();
+        (new MakModel())->where('pengajuan_id', $pengajuanId)->delete();
+        $keuanganModel = new AnalisaKeuanganModel();
+        foreach ($keuanganModel->where('pengajuan_id', $pengajuanId)->findAll() as $keu) {
+            (new AnalisaKeuanganUsahaModel())->where('analisa_keuangan_id', $keu['id'])->delete();
+        }
+        $keuanganModel->where('pengajuan_id', $pengajuanId)->delete();
+
+        $kunjunganModel = new AnalisaKunjunganModel();
+        foreach ($kunjunganModel->where('pengajuan_id', $pengajuanId)->findAll() as $kj) {
+            (new AnalisaKunjunganUsahaModel())->where('analisa_kunjungan_id', $kj['id'])->delete();
+            (new FasilitasKreditBerjalanModel())->where('analisa_kunjungan_id', $kj['id'])->delete();
+        }
+        $kunjunganModel->where('pengajuan_id', $pengajuanId)->delete();
+        (new StatusHistoryModel())->where('pengajuan_id', $pengajuanId)->delete();
+        // Hanya baris debitur_history milik pengajuan ini — JANGAN hapus riwayat debitur lainnya.
+        (new DebiturHistoryModel())->where('pengajuan_id', $pengajuanId)->delete();
+
+        // 4) Dokumen upload — punya file fisik, unlink dulu sebelum row-nya dihapus.
+        foreach ($dokumenUploadModel->where('pengajuan_id', $pengajuanId)->findAll() as $dok) {
+            $fullPath = WRITEPATH . $dok['file_path'];
+            if (is_file($fullPath)) {
+                @unlink($fullPath);
+            }
+            audit_log('dokumen_upload', (int) $dok['id'], 'delete', $dok, null);
+        }
+        $dokumenUploadModel->where('pengajuan_id', $pengajuanId)->delete();
+
+        // 5) Sudah ada ON DELETE CASCADE di DB untuk 2 tabel ini, tapi tetap dihapus
+        // explicit supaya konsisten dengan pola audit_log per-row di seluruh app.
+        (new EmergencyContactModel())->where('pengajuan_id', $pengajuanId)->delete();
+        (new AsesmenInstallmentModel())->where('pengajuan_id', $pengajuanId)->delete();
+
+        // 6) Terakhir, hard-delete row pengajuan itu sendiri (purge = true, bypass soft-delete).
+        $this->delete($pengajuanId, true);
+        audit_log('pengajuan', $pengajuanId, 'delete', $pengajuan, null);
+
+        $db->transComplete();
+
+        return $db->transStatus() !== false;
+    }
+
     private function buildWithDebiturQuery(?string $statusFilter, ?string $keyword, string $filterBy, ?string $dari, ?string $sampai, ?int $cabangId)
     {
         $allowedFilterBy = ['no_aplikasi', 'nama', 'nik'];

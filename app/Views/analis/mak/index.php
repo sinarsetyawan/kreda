@@ -2,8 +2,13 @@
 
 <?= $this->section('content') ?>
 <?php
-$keuangan  = $summary['keuangan']  ?? null;
-$kunjungan = $summary['kunjungan'] ?? null;
+$keuangan       = $summary['keuangan']        ?? null;
+$keuanganUsaha  = $summary['keuangan_usaha']  ?? [];
+$kunjungan      = $summary['kunjungan']       ?? null;
+$kunjunganUsahaByKeuanganId = [];
+foreach (($summary['kunjungan_usaha'] ?? []) as $row) {
+    $kunjunganUsahaByKeuanganId[$row['analisa_keuangan_usaha_id']] = $row;
+}
 $fasilitas = $summary['fasilitas'] ?? [];
 $agunanList= $summary['agunan']    ?? [];
 $mak       = $summary['mak']       ?? null;
@@ -39,15 +44,21 @@ function rp(int $v): string { return 'Rp ' . number_format($v, 0, ',', '.'); }
         <a href="<?= $backUrl ?>" class="text-sm text-gray-500 hover:text-primary-600">
             <i class="fa-solid fa-arrow-left mr-1"></i> Kembali
         </a>
-        <?php if (! $readonly && $pengajuan['status'] === 'READY_TO_RECOMMEND'): ?>
-        <form action="<?= base_url('analis/mak/kirim/' . hid_encode((int)$pengajuan['id'])) ?>" method="post"
-              onsubmit="return confirm('Kirim MAK ini ke Pimpinan? Pengajuan akan berstatus RECOMMENDED.')">
-            <?= csrf_field() ?>
-            <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-5 py-2 rounded-lg">
-                <i class="fa-solid fa-paper-plane mr-1"></i> Kirim ke Pimpinan
-            </button>
-        </form>
-        <?php endif; ?>
+        <div class="flex items-center gap-2">
+            <a href="<?= base_url('analis/mak/cetak/' . hid_encode((int)$pengajuan['id'])) ?>" target="_blank"
+               class="bg-white border border-primary-200 text-primary-700 hover:bg-primary-50 text-sm font-medium px-4 py-2 rounded-lg">
+                <i class="fa-solid fa-print mr-1"></i> Cetak Preview
+            </a>
+            <?php if (! $readonly && $pengajuan['status'] === 'READY_TO_RECOMMEND'): ?>
+            <form action="<?= base_url('analis/mak/kirim/' . hid_encode((int)$pengajuan['id'])) ?>" method="post"
+                  onsubmit="return confirm('Kirim MAK ini ke Pimpinan? Pengajuan akan berstatus RECOMMENDED.')">
+                <?= csrf_field() ?>
+                <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-5 py-2 rounded-lg">
+                    <i class="fa-solid fa-paper-plane mr-1"></i> Kirim ke Pimpinan
+                </button>
+            </form>
+            <?php endif; ?>
+        </div>
     </div>
 
     <!-- Checklist Kelengkapan -->
@@ -116,10 +127,30 @@ function rp(int $v): string { return 'Rp ' . number_format($v, 0, ',', '.'); }
     <?php if ($kunjungan): ?>
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
         <h3 class="text-sm font-semibold text-gray-700 mb-3 uppercase tracking-wide">Analisa Kunjungan</h3>
+        <?php if (! empty($keuanganUsaha)): ?>
+        <div class="mb-3">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-50 text-gray-600 text-xs uppercase">
+                    <tr>
+                        <th class="px-3 py-2 text-left">Nama Usaha</th>
+                        <th class="px-3 py-2 text-left">Bidang</th>
+                        <th class="px-3 py-2 text-left">Lama Usaha</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <?php foreach ($keuanganUsaha as $ku): ?>
+                    <?php $up = $kunjunganUsahaByKeuanganId[$ku['id']] ?? []; ?>
+                    <tr>
+                        <td class="px-3 py-2 text-gray-700"><?= esc($ku['nama_usaha'] ?: '—') ?></td>
+                        <td class="px-3 py-2 text-gray-700"><?= esc($up['bidang_usaha'] ?? '—') ?></td>
+                        <td class="px-3 py-2 text-gray-500 text-xs"><?= (int) ($up['lama_usaha_tahun'] ?? 0) ?> thn <?= (int) ($up['lama_usaha_bulan'] ?? 0) ?> bln</td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php endif; ?>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm mb-3">
-            <div><span class="text-xs text-gray-500 block">Nama Usaha</span><?= esc($kunjungan['nama_usaha'] ?? '—') ?></div>
-            <div><span class="text-xs text-gray-500 block">Bidang</span><?= esc($kunjungan['bidang_usaha'] ?? '—') ?></div>
-            <div><span class="text-xs text-gray-500 block">Lama Usaha</span><?= (int) ($kunjungan['lama_usaha_tahun'] ?? 0) ?> thn <?= (int) ($kunjungan['lama_usaha_bulan'] ?? 0) ?> bln</div>
             <div><span class="text-xs text-gray-500 block">Total Angsuran Berjalan</span><b class="font-mono"><?= rp((int) ($kunjungan['total_angsuran_berjalan'] ?? 0)) ?></b></div>
         </div>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm bg-primary-50 rounded-lg p-3">
@@ -185,7 +216,8 @@ function rp(int $v): string { return 'Rp ' . number_format($v, 0, ',', '.'); }
                 <input type="hidden" name="plafond_direkomendasikan" id="plafond_direkomendasikan"
                        value="<?= esc($mak['plafond_direkomendasikan'] ?? $kunjungan['plafond_rekomendasi'] ?? '') ?>">
             </div>
-            <p class="text-xs text-gray-400 mt-1">Default dari plafond rekomendasi Lembar 2. Bisa disesuaikan.</p>
+            <p class="text-xs text-gray-400 mt-1">Maksimal Plafond yang diambil Rp. 516.000.000 &. Ratio LTV 77,14%</p>
+            <!-- <p class="text-xs text-gray-400 mt-1">Default dari plafond rekomendasi Lembar 2. Bisa disesuaikan.</p> -->
         </div>
 
         <div>

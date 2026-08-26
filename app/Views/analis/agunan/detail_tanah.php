@@ -56,28 +56,49 @@
                     <input type="date" name="tanggal_survey" id="tanggalSurvey" value="<?= esc($detail['tanggal_survey'] ?? '') ?>" class="ipt calc-pembanding calc-bangunan">
                 </div>
                 <div>
-                    <label class="lbl">Tanggal Pemeriksaan</label>
+                    <label class="lbl">Tanggal Taksasi</label>
                     <input type="date" name="tanggal_pemeriksaan" value="<?= esc($detail['tanggal_pemeriksaan'] ?? '') ?>" class="ipt">
                 </div>
                 <div class="md:col-span-2">
                     <label class="lbl">Nama Jalan / Perumahan</label>
                     <input type="text" name="nama_jalan" value="<?= esc($detail['nama_jalan'] ?? '') ?>" class="ipt">
                 </div>
+                <?php
+                    $wilayahNama  = $wilayahNama ?? [];
+                    $provCode = $detail['provinsi'] ?? '';
+                    $kabCode  = $detail['kabupaten'] ?? '';
+                    $kecCode  = $detail['kecamatan'] ?? '';
+                    $kelCode  = $detail['kelurahan'] ?? '';
+                ?>
                 <div>
-                    <label class="lbl">Kelurahan</label>
-                    <input type="text" name="kelurahan" value="<?= esc($detail['kelurahan'] ?? '') ?>" class="ipt">
-                </div>
-                <div>
-                    <label class="lbl">Kecamatan</label>
-                    <input type="text" name="kecamatan" value="<?= esc($detail['kecamatan'] ?? '') ?>" class="ipt">
+                    <label class="lbl">Provinsi</label>
+                    <select name="provinsi" id="provinsi" data-role="provinsi" data-searchable class="ipt bg-white">
+                        <option value="">— Pilih Provinsi —</option>
+                        <?php foreach (($provinsi ?? []) as $p): ?>
+                        <option value="<?= esc($p['code']) ?>" <?= ($provCode === $p['code']) ? 'selected' : '' ?>><?= esc($p['nama']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
                 <div>
                     <label class="lbl">Kabupaten / Kota</label>
-                    <input type="text" name="kabupaten" value="<?= esc($detail['kabupaten'] ?? '') ?>" class="ipt">
+                    <select name="kabupaten" id="kabupaten" data-role="kota" data-searchable data-selected="<?= esc($kabCode) ?>" class="ipt bg-white">
+                        <option value="">— Pilih —</option>
+                        <?php if ($kabCode !== ''): ?><option value="<?= esc($kabCode) ?>" selected><?= esc($wilayahNama[$kabCode] ?? $kabCode) ?></option><?php endif; ?>
+                    </select>
                 </div>
                 <div>
-                    <label class="lbl">Provinsi</label>
-                    <input type="text" name="provinsi" value="<?= esc($detail['provinsi'] ?? '') ?>" class="ipt">
+                    <label class="lbl">Kecamatan</label>
+                    <select name="kecamatan" id="kecamatan" data-role="kecamatan" data-searchable data-selected="<?= esc($kecCode) ?>" class="ipt bg-white">
+                        <option value="">— Pilih —</option>
+                        <?php if ($kecCode !== ''): ?><option value="<?= esc($kecCode) ?>" selected><?= esc($wilayahNama[$kecCode] ?? $kecCode) ?></option><?php endif; ?>
+                    </select>
+                </div>
+                <div>
+                    <label class="lbl">Kelurahan</label>
+                    <select name="kelurahan" id="kelurahan" data-role="kelurahan" data-searchable data-selected="<?= esc($kelCode) ?>" class="ipt bg-white">
+                        <option value="">— Pilih —</option>
+                        <?php if ($kelCode !== ''): ?><option value="<?= esc($kelCode) ?>" selected><?= esc($wilayahNama[$kelCode] ?? $kelCode) ?></option><?php endif; ?>
+                    </select>
                 </div>
             </div>
         </div>
@@ -579,7 +600,7 @@
                 <div><label class="lbl">Tanggal Berita Acara</label><input type="date" name="batj[tanggal_ba]" value="<?= esc($ba['tanggal_ba'] ?? '') ?>" class="ipt"></div>
                 <div><label class="lbl">Pelaksana / Analis</label><input type="text" name="batj[pelaksana_analis]" value="<?= esc($ba['pelaksana_analis'] ?? '') ?>" class="ipt"></div>
                 <div><label class="lbl">Kepala Unit</label><input type="text" name="batj[kepala_unit]" value="<?= esc($ba['kepala_unit'] ?? '') ?>" class="ipt"></div>
-                <div><label class="lbl">Pendamping</label><input type="text" name="batj[pendamping]" value="<?= esc($ba['pendamping'] ?? '') ?>" class="ipt"></div>
+                <div><label class="lbl">Pendamping Saat Taksasi</label><input type="text" name="batj[pendamping]" value="<?= esc($ba['pendamping'] ?? '') ?>" class="ipt"></div>
                 <div><label class="lbl">Hubungan Pemilik Hak</label><input type="text" name="batj[hubungan_pemilik]" value="<?= esc($ba['hubungan_pemilik'] ?? '') ?>" class="ipt"></div>
                 <div><label class="lbl">Tujuan Fasilitas</label><input type="text" name="batj[tujuan_fasilitas]" value="<?= esc($ba['tujuan_fasilitas'] ?? '') ?>" class="ipt"></div>
                 <div><label class="lbl">No. Surat Permohonan</label><input type="text" name="batj[no_surat_permohonan]" value="<?= esc($ba['no_surat_permohonan'] ?? '') ?>" class="ipt"></div>
@@ -670,6 +691,7 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
+<script src="<?= base_url('assets/custom/searchable-select.js') ?>"></script>
 <style>
 .lbl { display: block; font-size: .7rem; font-weight: 600; color: #4b5563; margin-bottom: .2rem; text-transform: uppercase; letter-spacing: .04em; }
 .req { color: #ef4444; }
@@ -917,6 +939,66 @@
     recalcPembobotan();
     recalcCostApproach();
     recalcTaksasi();
+})();
+</script>
+<script>
+// ── Cascading wilayah (searchable): Provinsi → Kabupaten/Kota → Kecamatan → Kelurahan ──
+(function () {
+    var KOTA = '<?= base_url('wilayah/kota') ?>';
+    var KEC  = '<?= base_url('wilayah/kecamatan') ?>';
+    var KEL  = '<?= base_url('wilayah/kelurahan') ?>';
+
+    var prov = document.getElementById('provinsi');
+    var kab  = document.getElementById('kabupaten');
+    var kec  = document.getElementById('kecamatan');
+    var kel  = document.getElementById('kelurahan');
+    if (!prov || !kab || !kec || !kel) return;
+
+    function fill(select, items, selectedCode) {
+        select.innerHTML = '<option value="">— Pilih —</option>';
+        items.forEach(function (it) {
+            var opt = document.createElement('option');
+            opt.value = it.code;
+            opt.textContent = it.nama;
+            if (it.code === selectedCode) opt.selected = true;
+            select.appendChild(opt);
+        });
+        if (window.SearchableSelect) SearchableSelect.refresh(select);
+    }
+    function reset(select) {
+        if (!select) return;
+        select.innerHTML = '<option value="">— Pilih —</option>';
+        select.dataset.selected = '';
+        if (window.SearchableSelect) SearchableSelect.refresh(select);
+    }
+    async function load(url, target) {
+        var res = await fetch(url);
+        fill(target, await res.json(), target.dataset.selected || '');
+    }
+
+    prov.addEventListener('change', function () {
+        reset(kec); reset(kel);
+        if (prov.value) load(KOTA + '/' + prov.value, kab);
+        else reset(kab);
+    });
+    kab.addEventListener('change', function () {
+        reset(kel);
+        if (kab.value) load(KEC + '/' + kab.value, kec);
+        else reset(kec);
+    });
+    kec.addEventListener('change', function () {
+        if (kec.value) load(KEL + '/' + kec.value, kel);
+        else reset(kel);
+    });
+
+    (async function init() {
+        if (!prov.value) return;
+        await load(KOTA + '/' + prov.value, kab);
+        if (!kab.value) return;
+        await load(KEC + '/' + kab.value, kec);
+        if (!kec.value) return;
+        await load(KEL + '/' + kec.value, kel);
+    })();
 })();
 </script>
 <?= $this->endSection() ?>

@@ -23,23 +23,27 @@ class MakModel extends Model
 
     public function buildSummary(int $pengajuanId): array
     {
-        $pengajuan  = (new PengajuanModel())->findFullDetail($pengajuanId);
-        $keuangan   = (new AnalisaKeuanganModel())->findByPengajuan($pengajuanId);
-        $kunjungan  = (new AnalisaKunjunganModel())->findByPengajuan($pengajuanId);
-        $fasilitas  = $kunjungan ? (new FasilitasKreditBerjalanModel())->getByKunjungan($kunjungan['id']) : [];
-        $agunanList = (new AgunanModel())->findByPengajuan($pengajuanId);
-        $mak        = $this->findByPengajuan($pengajuanId);
+        $pengajuan      = (new PengajuanModel())->findFullDetail($pengajuanId);
+        $keuangan       = (new AnalisaKeuanganModel())->findByPengajuan($pengajuanId);
+        $keuanganUsaha  = $keuangan ? (new AnalisaKeuanganUsahaModel())->getByKeuangan($keuangan['id']) : [];
+        $kunjungan      = (new AnalisaKunjunganModel())->findByPengajuan($pengajuanId);
+        $kunjunganUsaha = $kunjungan ? (new AnalisaKunjunganUsahaModel())->getByKunjungan($kunjungan['id']) : [];
+        $fasilitas      = $kunjungan ? (new FasilitasKreditBerjalanModel())->getByKunjungan($kunjungan['id']) : [];
+        $agunanList     = (new AgunanModel())->findByPengajuan($pengajuanId);
+        $mak            = $this->findByPengajuan($pengajuanId);
 
         return [
-            'pengajuan'  => $pengajuan,
-            'keuangan'   => $keuangan,
-            'kunjungan'  => $kunjungan,
-            'fasilitas'  => $fasilitas,
-            'agunan'     => $agunanList,
-            'mak'        => $mak,
+            'pengajuan'       => $pengajuan,
+            'keuangan'        => $keuangan,
+            'keuangan_usaha'  => $keuanganUsaha,
+            'kunjungan'       => $kunjungan,
+            'kunjungan_usaha' => $kunjunganUsaha,
+            'fasilitas'       => $fasilitas,
+            'agunan'          => $agunanList,
+            'mak'             => $mak,
             // checklist kelengkapan
             'lembar1_ok' => $keuangan !== null,
-            'lembar2_ok' => $kunjungan !== null && ! empty($kunjungan['nama_usaha']),
+            'lembar2_ok' => $kunjungan !== null && count($kunjunganUsaha) > 0,
             'agunan_ok'  => count($agunanList) > 0,
         ];
     }

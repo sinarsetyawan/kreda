@@ -153,6 +153,7 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
         $routes->get('agunan/kendaraan/(:segment)', 'Agunan::kendaraan/$1');
         $routes->get('agunan/batj/(:segment)',      'Agunan::batj/$1');
         $routes->get('mak/(:segment)',              'Mak::index/$1');
+        $routes->get('mak/cetak/(:segment)',        'Mak::cetak/$1');
     });
 
     // ══════════════════════════════════════════════════════════

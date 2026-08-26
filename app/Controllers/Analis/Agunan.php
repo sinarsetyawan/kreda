@@ -14,6 +14,7 @@ use App\Models\DetailAgunanKendaraanModel;
 use App\Models\DokumenAgunanKendaraanModel;
 use App\Models\ParameterSistemModel;
 use App\Models\PengajuanModel;
+use App\Models\WilayahModel;
 
 class Agunan extends BaseController
 {
@@ -28,6 +29,7 @@ class Agunan extends BaseController
     protected DokumenAgunanKendaraanModel $dokumenKendaraanModel;
     protected ParameterSistemModel $parameterModel;
     protected PengajuanModel $pengajuanModel;
+    protected WilayahModel $wilayahModel;
 
     public function __construct()
     {
@@ -42,6 +44,7 @@ class Agunan extends BaseController
         $this->dokumenKendaraanModel = new DokumenAgunanKendaraanModel();
         $this->parameterModel        = new ParameterSistemModel();
         $this->pengajuanModel        = new PengajuanModel();
+        $this->wilayahModel          = new WilayahModel();
     }
 
     public function index(string $hash)
@@ -141,7 +144,25 @@ class Agunan extends BaseController
             'pembandings'    => $pembandings,
             'detailBangunan' => $detailBangunan,
             'batj'           => $batj,
+            'provinsi'       => $this->wilayahModel->provinsi(),
+            'wilayahNama'    => $this->wilayahNamaMap($detail),
         ]);
+    }
+
+    /** Ambil nama wilayah tersimpan agar opsi child (kabupaten/kecamatan/kelurahan) bisa dirender ulang saat edit. */
+    private function wilayahNamaMap(?array $detail): array
+    {
+        if ($detail === null) {
+            return [];
+        }
+        $codes = array_filter([
+            $detail['kabupaten'] ?? null, $detail['kecamatan'] ?? null, $detail['kelurahan'] ?? null,
+        ]);
+        $map = [];
+        foreach ($codes as $c) {
+            $map[$c] = $this->wilayahModel->namaOf($c);
+        }
+        return $map;
     }
 
     public function detailStore(string $hash)
@@ -779,6 +800,17 @@ class Agunan extends BaseController
         $sertifikats = $detail ? $this->sertifikatModel->getByDetail($detail['id']) : [];
         $pbg         = $detail ? $this->pbgModel->findByDetail($detail['id']) : null;
 
+        if ($detail !== null) {
+            // kelurahan/kecamatan/kabupaten/provinsi tersimpan sebagai wilayah code —
+            // resolve ke nama untuk cetakan; fallback ke nilai asli bila belum berupa code (data lama).
+            foreach (['kelurahan', 'kecamatan', 'kabupaten', 'provinsi'] as $f) {
+                $nama = $this->wilayahModel->namaOf($detail[$f] ?? null);
+                if ($nama !== null) {
+                    $detail[$f] = $nama;
+                }
+            }
+        }
+
         return view('analis/agunan/batj_print', [
             'agunan'         => $agunan,
             'pengajuan'      => $pengajuan,
@@ -798,7 +830,10 @@ class Agunan extends BaseController
         $role = session('role');
 
         if ($role === 'pimpinan') {
-            $viewable = ['UNDER_REVIEW', 'RETURN_TO_ANALYST', 'READY_TO_RECOMMEND', 'RECOMMENDED', 'APPROVED', 'REJECTED'];
+            $viewable = array_merge(
+                ['UNDER_REVIEW', 'RETURN_TO_ANALYST', 'READY_TO_RECOMMEND', 'RECOMMENDED', 'APPROVED', 'REJECTED'],
+                ho_status_list()
+            );
             if (! in_array($pengajuan['status'], $viewable, true)) return null;
             if ((int) $pengajuan['cabang_id'] !== (int) session('cabang_id')) return null;
             return $pengajuan;

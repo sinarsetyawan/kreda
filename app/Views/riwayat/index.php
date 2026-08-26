@@ -69,7 +69,7 @@
                             </span>
                         </td>
                         <td class="px-3 py-2 text-right">
-                            <a href="<?= base_url($detail_base . hid_encode((int)$r['id'])) ?>" class="inline-block px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded hover:bg-gray-200" title="Detail"><i class="fa-solid fa-eye"></i></a>
+                            <a href="<?= base_url($detail_base . hid_encode((int)$r['id'])) ?>?from=riwayat" class="inline-block px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded hover:bg-gray-200" title="Detail"><i class="fa-solid fa-eye"></i></a>
                         </td>
                     </tr>
                     <?php endforeach; ?>

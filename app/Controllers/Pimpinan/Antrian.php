@@ -117,7 +117,10 @@ class Antrian extends BaseController
             return redirect()->to('/pimpinan/antrian')->with('error', 'Pengajuan berada di luar cabang Anda.');
         }
 
-        $allowedStatus = ['RECOMMENDED', 'APPROVED', 'REJECTED', 'RETURN_TO_ANALYST'];
+        $allowedStatus = array_merge(
+            ['RECOMMENDED', 'APPROVED', 'REJECTED', 'RETURN_TO_ANALYST'],
+            ho_status_list()
+        );
         if (! in_array($pengajuan['status'], $allowedStatus, true)) {
             return redirect()->to('/pimpinan/antrian')->with('error', 'Pengajuan belum sampai tahap Pimpinan.');
         }
@@ -134,6 +137,10 @@ class Antrian extends BaseController
             ?? $histModel->getSnapshotAt((int) $pengajuan['debitur_id'], $pengajuan['created_at'])
             ?? null;
 
+        $from      = $this->request->getGet('from');
+        $backUrl   = $from === 'riwayat' ? base_url('pimpinan/riwayat') : base_url('pimpinan/antrian');
+        $backLabel = $from === 'riwayat' ? 'Kembali ke Riwayat' : 'Kembali ke Antrian';
+
         return view('pimpinan/antrian/view', [
             'page_title'        => 'Detail Pengajuan — Approval',
             'page_subtitle'     => 'No. Aplikasi: ' . ($pengajuan['no_aplikasi'] ?? '—'),
@@ -143,6 +150,10 @@ class Antrian extends BaseController
             'keputusan_history' => $keputusanHistory,
             'pin_exists'        => $pinExists,
             'debitur_snapshot'  => $debiturSnapshot,
+            'asesmen'           => (new \App\Models\AsesmenInstallmentModel())
+                ->where('pengajuan_id', $id)->orderBy('id', 'ASC')->findAll(),
+            'backUrl'           => $backUrl,
+            'backLabel'         => $backLabel,
         ]);
     }
 

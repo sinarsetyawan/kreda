@@ -53,47 +53,62 @@
             </div>
         </div>
 
-        <!-- Profil Usaha -->
-        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 space-y-4">
+        <!-- Data Usaha — direlasikan ketat ke usaha Lembar Analisa 1 (Keuangan) -->
+        <?php $usahaProfil = $usahaProfil ?? []; ?>
+        <?php if (empty($usahaProfil)): ?>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 space-y-3">
             <h3 class="text-base font-semibold text-gray-800">Data Usaha</h3>
+            <div class="text-sm text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2.5 rounded-lg">
+                <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+                Belum ada data usaha. Isi <a href="<?= base_url('analis/keuangan/' . hid_encode((int)$pengajuan['id'])) ?>" class="font-semibold underline">Lembar Analisa 1 — Keuangan</a> dahulu (bagian Sumber Pendapatan / Usaha) untuk menambahkan Data Usaha di sini.
+            </div>
+        </div>
+        <?php else: ?>
+        <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Data Usaha</h2>
+            <span class="text-xs text-gray-400">Jumlah & nama usaha ikut Lembar Analisa 1 — Keuangan</span>
+        </div>
+        <?php foreach ($usahaProfil as $i => $up): ?>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 space-y-4">
+            <h3 class="text-base font-semibold text-gray-800">
+                Usaha #<?= $i + 1 ?> — <?= esc($up['nama_usaha'] ?: '(belum diberi nama)') ?>
+            </h3>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label class="lbl">Nama Usaha <span class="req">*</span></label>
-                    <input type="text" name="nama_usaha" value="<?= esc(old('nama_usaha', $existing['nama_usaha'] ?? '')) ?>" required class="ipt">
-                </div>
-                <div>
-                    <label class="lbl">Bidang Usaha <span class="req">*</span></label>
-                    <input type="text" name="bidang_usaha" value="<?= esc(old('bidang_usaha', $existing['bidang_usaha'] ?? '')) ?>" required class="ipt">
+                    <label class="lbl">Bidang Usaha</label>
+                    <input type="text" name="usaha_profil[<?= $up['analisa_keuangan_usaha_id'] ?>][bidang_usaha]" value="<?= esc(old('usaha_profil.' . $up['analisa_keuangan_usaha_id'] . '.bidang_usaha', $up['bidang_usaha'] ?? '')) ?>" class="ipt">
                 </div>
                 <div class="flex gap-2">
                     <div class="flex-1">
                         <label class="lbl">Lama Usaha (tahun)</label>
-                        <input type="number" name="lama_usaha_tahun" value="<?= esc(old('lama_usaha_tahun', $existing['lama_usaha_tahun'] ?? 0)) ?>" min="0" class="ipt">
+                        <input type="number" name="usaha_profil[<?= $up['analisa_keuangan_usaha_id'] ?>][lama_usaha_tahun]" value="<?= esc(old('usaha_profil.' . $up['analisa_keuangan_usaha_id'] . '.lama_usaha_tahun', $up['lama_usaha_tahun'] ?? 0)) ?>" min="0" class="ipt">
                     </div>
                     <div class="flex-1">
                         <label class="lbl">Bulan</label>
-                        <input type="number" name="lama_usaha_bulan" value="<?= esc(old('lama_usaha_bulan', $existing['lama_usaha_bulan'] ?? 0)) ?>" min="0" max="11" class="ipt">
+                        <input type="number" name="usaha_profil[<?= $up['analisa_keuangan_usaha_id'] ?>][lama_usaha_bulan]" value="<?= esc(old('usaha_profil.' . $up['analisa_keuangan_usaha_id'] . '.lama_usaha_bulan', $up['lama_usaha_bulan'] ?? 0)) ?>" min="0" max="11" class="ipt">
                     </div>
                 </div>
                 <div>
                     <label class="lbl">Status Tempat Usaha</label>
-                    <select name="status_tempat_usaha" class="ipt bg-white">
+                    <select name="usaha_profil[<?= $up['analisa_keuangan_usaha_id'] ?>][status_tempat_usaha]" class="ipt bg-white">
                         <option value="">— Pilih —</option>
                         <?php foreach (['Milik Sendiri','Sewa','Kontrak'] as $s): ?>
-                        <option value="<?= $s ?>" <?= (old('status_tempat_usaha', $existing['status_tempat_usaha'] ?? '') === $s) ? 'selected' : '' ?>><?= $s ?></option>
+                        <option value="<?= $s ?>" <?= (old('usaha_profil.' . $up['analisa_keuangan_usaha_id'] . '.status_tempat_usaha', $up['status_tempat_usaha'] ?? '') === $s) ? 'selected' : '' ?>><?= $s ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div>
                     <label class="lbl">Kondisi Usaha (narasi)</label>
-                    <textarea name="kondisi_usaha" rows="3" class="ipt"><?= esc(old('kondisi_usaha', $existing['kondisi_usaha'] ?? '')) ?></textarea>
+                    <textarea name="usaha_profil[<?= $up['analisa_keuangan_usaha_id'] ?>][kondisi_usaha]" rows="3" class="ipt"><?= esc(old('usaha_profil.' . $up['analisa_keuangan_usaha_id'] . '.kondisi_usaha', $up['kondisi_usaha'] ?? '')) ?></textarea>
                 </div>
                 <div>
                     <label class="lbl">Siklus Usaha (narasi)</label>
-                    <textarea name="siklus_usaha" rows="3" class="ipt"><?= esc(old('siklus_usaha', $existing['siklus_usaha'] ?? '')) ?></textarea>
+                    <textarea name="usaha_profil[<?= $up['analisa_keuangan_usaha_id'] ?>][siklus_usaha]" rows="3" class="ipt"><?= esc(old('usaha_profil.' . $up['analisa_keuangan_usaha_id'] . '.siklus_usaha', $up['siklus_usaha'] ?? '')) ?></textarea>
                 </div>
             </div>
         </div>
+        <?php endforeach; ?>
+        <?php endif; ?>
 
         <!-- Asesmen Installment Angsuran (rujukan dari Sales) -->
         <?php $asesmen = $asesmen ?? []; ?>

@@ -6,6 +6,8 @@ use App\Controllers\BaseController;
 use App\Models\MakModel;
 use App\Models\PengajuanModel;
 use App\Models\AnalisaKunjunganModel;
+use App\Models\KeputusanPimpinanModel;
+use App\Models\UserModel;
 
 class Mak extends BaseController
 {
@@ -33,6 +35,39 @@ class Mak extends BaseController
             'page_subtitle' => 'No. Aplikasi: ' . ($pengajuan['no_aplikasi'] ?? '—') . ' | ' . ($pengajuan['debitur_nama'] ?? ''),
             'pengajuan'     => $pengajuan,
             'summary'       => $summary,
+        ]);
+    }
+
+    public function cetak(string $hash)
+    {
+        $pengajuanId = hid_decode($hash);
+        $pengajuan   = $this->getPengajuanOrFail($pengajuanId, false);
+        if (! $pengajuan) {
+            return redirect()->to('/analis/antrian')->with('error', 'Pengajuan tidak ditemukan atau tidak bisa diakses.');
+        }
+
+        $summary   = $this->makModel->buildSummary($pengajuanId);
+        $userModel = new UserModel();
+
+        $analisNama = null;
+        if (! empty($summary['mak']['analis_id'])) {
+            $analis     = $userModel->find((int) $summary['mak']['analis_id']);
+            $analisNama = $analis['nama_lengkap'] ?? null;
+        }
+
+        $keputusan    = (new KeputusanPimpinanModel())->latestByPengajuan($pengajuanId);
+        $pimpinanNama = null;
+        if ($keputusan && ! empty($keputusan['pimpinan_id'])) {
+            $pimpinan     = $userModel->find((int) $keputusan['pimpinan_id']);
+            $pimpinanNama = $pimpinan['nama_lengkap'] ?? null;
+        }
+
+        return view('analis/mak/print', [
+            'pengajuan'    => $pengajuan,
+            'summary'      => $summary,
+            'analisNama'   => $analisNama,
+            'keputusan'    => $keputusan,
+            'pimpinanNama' => $pimpinanNama,
         ]);
     }
 
@@ -130,7 +165,10 @@ class Mak extends BaseController
         $role = session('role');
 
         if ($role === 'pimpinan') {
-            $viewable = ['UNDER_REVIEW', 'RETURN_TO_ANALYST', 'READY_TO_RECOMMEND', 'RECOMMENDED', 'APPROVED', 'REJECTED'];
+            $viewable = array_merge(
+                ['UNDER_REVIEW', 'RETURN_TO_ANALYST', 'READY_TO_RECOMMEND', 'RECOMMENDED', 'APPROVED', 'REJECTED'],
+                ho_status_list()
+            );
             if (! in_array($pengajuan['status'], $viewable, true)) return null;
             if ((int) $pengajuan['cabang_id'] !== (int) session('cabang_id')) return null;
             return $pengajuan;

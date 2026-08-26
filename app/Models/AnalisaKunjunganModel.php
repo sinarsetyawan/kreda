@@ -13,9 +13,6 @@ class AnalisaKunjunganModel extends Model
     protected $allowedFields = [
         'pengajuan_id', 'analis_id',
         'nama_yang_ditemui', 'hubungan_pemohon',
-        'nama_usaha', 'bidang_usaha',
-        'lama_usaha_tahun', 'lama_usaha_bulan',
-        'status_tempat_usaha', 'kondisi_usaha', 'siklus_usaha',
         'produk_kredit_id', 'plafond_rekomendasi',
         'bunga_tahun', 'tenor_rekomendasi', 'angsuran_per_bulan',
         'total_angsuran_berjalan',

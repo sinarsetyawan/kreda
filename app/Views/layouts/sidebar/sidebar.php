@@ -4,9 +4,9 @@
               -translate-x-full lg:translate-x-0">
 
     <!-- ── Brand ── -->
-    <div class="brand-wrap flex items-center gap-3 px-5 py-[18px] border-b border-gray-100 flex-shrink-0">
+    <div class="brand-wrap flex items-center justify-center gap-3 px-5 py-[18px] border-b border-gray-100 flex-shrink-0">
         <img src="<?= base_url('assets/logo_brand.webp') ?>" alt="<?= APP_NAME ?>"
-             class="brand-logo h-9 w-auto object-contain flex-shrink-0">
+             class="brand-logo h-16 w-auto object-contain flex-shrink-0">
     </div>
 
     <!-- ── Navigation (role-based) ── -->
@@ -71,7 +71,7 @@
         <?php endif; ?>
 
         <?php /* ════════════════ MODUL ANALIS (placeholder) ════════════════ */ ?>
-        <?php if (in_array($__role, ['analis', 'admin'], true)): ?>
+        <?php if (in_array($__role, ['analis'], true)): ?>
         <p class="sidebar-label text-gray-400 text-[10px] font-bold uppercase tracking-widest px-3 pt-4 pb-2">
             Analis Kredit
         </p>

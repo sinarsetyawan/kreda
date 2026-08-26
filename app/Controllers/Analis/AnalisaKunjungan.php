@@ -3,7 +3,10 @@
 namespace App\Controllers\Analis;
 
 use App\Controllers\BaseController;
+use App\Models\AnalisaKeuanganModel;
+use App\Models\AnalisaKeuanganUsahaModel;
 use App\Models\AnalisaKunjunganModel;
+use App\Models\AnalisaKunjunganUsahaModel;
 use App\Models\FasilitasKreditBerjalanModel;
 use App\Models\PengajuanModel;
 use App\Models\ProdukKreditModel;
@@ -11,14 +14,20 @@ use App\Models\ProdukKreditModel;
 class AnalisaKunjungan extends BaseController
 {
     protected AnalisaKunjunganModel $model;
+    protected AnalisaKunjunganUsahaModel $usahaModel;
+    protected AnalisaKeuanganModel $keuanganModel;
+    protected AnalisaKeuanganUsahaModel $keuanganUsahaModel;
     protected FasilitasKreditBerjalanModel $fasilitasModel;
     protected PengajuanModel $pengajuanModel;
 
     public function __construct()
     {
-        $this->model          = new AnalisaKunjunganModel();
-        $this->fasilitasModel = new FasilitasKreditBerjalanModel();
-        $this->pengajuanModel = new PengajuanModel();
+        $this->model              = new AnalisaKunjunganModel();
+        $this->usahaModel         = new AnalisaKunjunganUsahaModel();
+        $this->keuanganModel      = new AnalisaKeuanganModel();
+        $this->keuanganUsahaModel = new AnalisaKeuanganUsahaModel();
+        $this->fasilitasModel     = new FasilitasKreditBerjalanModel();
+        $this->pengajuanModel     = new PengajuanModel();
     }
 
     public function index(string $hash)
@@ -38,6 +47,7 @@ class AnalisaKunjungan extends BaseController
             'pengajuan'     => $pengajuan,
             'existing'      => $existing,
             'fasilitas'     => $fasilitas,
+            'usahaProfil'   => $this->buildUsahaProfil($pengajuanId, $existing),
             'produks'       => (new ProdukKreditModel())->where('is_active', 1)->findAll(),
             'asesmen'       => (new \App\Models\AsesmenInstallmentModel())
                 ->where('pengajuan_id', $pengajuanId)->orderBy('id', 'ASC')->findAll(),
@@ -52,12 +62,11 @@ class AnalisaKunjungan extends BaseController
             return redirect()->to('/analis/antrian')->with('error', 'Pengajuan tidak ditemukan atau tidak bisa diakses.');
         }
 
-        $rules = [
-            'nama_usaha'    => 'required|max_length[200]',
-            'bidang_usaha'  => 'required|max_length[200]',
-        ];
-        if (! $this->validate($rules)) {
-            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        $keuangan          = $this->keuanganModel->findByPengajuan($pengajuanId);
+        $keuanganUsahaList = $keuangan ? $this->keuanganUsahaModel->getByKeuangan($keuangan['id']) : [];
+        if (empty($keuanganUsahaList)) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Isi Lembar Analisa 1 (Keuangan) terlebih dahulu sebelum menyimpan Data Usaha di Lembar Analisa 2.');
         }
 
         $plafond  = (int) $this->request->getPost('plafond_rekomendasi');
@@ -76,13 +85,6 @@ class AnalisaKunjungan extends BaseController
             'analis_id'              => (int) session('user_id'),
             'nama_yang_ditemui'      => $this->request->getPost('nama_yang_ditemui'),
             'hubungan_pemohon'       => $this->request->getPost('hubungan_pemohon'),
-            'nama_usaha'             => $this->request->getPost('nama_usaha'),
-            'bidang_usaha'           => $this->request->getPost('bidang_usaha'),
-            'lama_usaha_tahun'       => (int) $this->request->getPost('lama_usaha_tahun'),
-            'lama_usaha_bulan'       => (int) $this->request->getPost('lama_usaha_bulan'),
-            'status_tempat_usaha'    => $this->request->getPost('status_tempat_usaha'),
-            'kondisi_usaha'          => $this->request->getPost('kondisi_usaha'),
-            'siklus_usaha'           => $this->request->getPost('siklus_usaha'),
             'produk_kredit_id'       => $this->request->getPost('produk_kredit_id') ?: null,
             'plafond_rekomendasi'    => $plafond,
             'bunga_tahun'            => $bunga,
@@ -114,8 +116,65 @@ class AnalisaKunjungan extends BaseController
             ]);
         }
 
+        // Data Usaha (Lembar 2) direlasikan ketat ke usaha di Lembar 1 (Keuangan):
+        // 1 baris analisa_kunjungan_usaha per baris analisa_keuangan_usaha milik pengajuan ini.
+        $usahaProfilInput = $this->request->getPost('usaha_profil') ?? [];
+        $this->usahaModel->where('analisa_kunjungan_id', $kunjunganId)->delete();
+        foreach ($keuanganUsahaList as $ku) {
+            $p = $usahaProfilInput[$ku['id']] ?? [];
+            $this->usahaModel->insert([
+                'analisa_kunjungan_id'      => $kunjunganId,
+                'analisa_keuangan_usaha_id' => $ku['id'],
+                'bidang_usaha'              => $p['bidang_usaha'] ?? '',
+                'lama_usaha_tahun'          => (int) ($p['lama_usaha_tahun'] ?? 0),
+                'lama_usaha_bulan'          => (int) ($p['lama_usaha_bulan'] ?? 0),
+                'status_tempat_usaha'       => $p['status_tempat_usaha'] ?? '',
+                'kondisi_usaha'             => $p['kondisi_usaha'] ?? '',
+                'siklus_usaha'              => $p['siklus_usaha'] ?? '',
+            ]);
+        }
+
         return redirect()->to('/analis/antrian/view/' . hid_encode($pengajuanId))
             ->with('success', 'Lembar Analisa 2 (Kunjungan) berhasil disimpan.');
+    }
+
+    /**
+     * Gabungkan usaha dari Lembar 1 (Keuangan, sumber nama & jumlah blok) dengan detail
+     * lapangan yang sudah tersimpan di Lembar 2 (analisa_kunjungan_usaha) berdasarkan
+     * analisa_keuangan_usaha_id. Jumlah & urutan blok "Data Usaha" selalu ikut Lembar 1.
+     */
+    private function buildUsahaProfil(int $pengajuanId, ?array $existingKunjungan): array
+    {
+        $keuangan          = $this->keuanganModel->findByPengajuan($pengajuanId);
+        $keuanganUsahaList = $keuangan ? $this->keuanganUsahaModel->getByKeuangan($keuangan['id']) : [];
+
+        $kunjunganUsahaMap = [];
+        if ($existingKunjungan) {
+            foreach ($this->usahaModel->getByKunjungan($existingKunjungan['id']) as $row) {
+                $kunjunganUsahaMap[$row['analisa_keuangan_usaha_id']] = $row;
+            }
+        }
+
+        $usahaProfil = [];
+        foreach ($keuanganUsahaList as $ku) {
+            $usahaProfil[] = array_merge(
+                [
+                    'bidang_usaha'        => '',
+                    'lama_usaha_tahun'    => 0,
+                    'lama_usaha_bulan'    => 0,
+                    'status_tempat_usaha' => '',
+                    'kondisi_usaha'       => '',
+                    'siklus_usaha'        => '',
+                ],
+                $kunjunganUsahaMap[$ku['id']] ?? [],
+                [
+                    'analisa_keuangan_usaha_id' => $ku['id'],
+                    'nama_usaha'                => $ku['nama_usaha'],
+                ]
+            );
+        }
+
+        return $usahaProfil;
     }
 
     private function getPengajuanOrFail(int $id, bool $forEdit = true): ?array
@@ -126,7 +185,10 @@ class AnalisaKunjungan extends BaseController
         $role = session('role');
 
         if ($role === 'pimpinan') {
-            $viewable = ['UNDER_REVIEW', 'RETURN_TO_ANALYST', 'READY_TO_RECOMMEND', 'RECOMMENDED', 'APPROVED', 'REJECTED'];
+            $viewable = array_merge(
+                ['UNDER_REVIEW', 'RETURN_TO_ANALYST', 'READY_TO_RECOMMEND', 'RECOMMENDED', 'APPROVED', 'REJECTED'],
+                ho_status_list()
+            );
             if (! in_array($pengajuan['status'], $viewable, true)) return null;
             if ((int) $pengajuan['cabang_id'] !== (int) session('cabang_id')) return null;
             return $pengajuan;

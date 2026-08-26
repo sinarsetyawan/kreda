@@ -10,6 +10,7 @@
         'pimpinan' => base_url('pimpinan/antrian/view/' . hid_encode((int)$pengajuan['id'])),
         default    => base_url('analis/antrian/view/' . hid_encode((int)$pengajuan['id'])),
     };
+    $usahaList = ! empty($usahaList) ? $usahaList : [[]];
 ?>
 <div class="p-4 sm:p-6 max-w-7xl mx-auto space-y-5">
 
@@ -29,104 +30,134 @@
         <?= csrf_field() ?>
         <fieldset style="display:contents"<?= $readonly ? ' disabled' : '' ?>>
 
-        <!-- ── Laporan Laba Rugi ── -->
-        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 space-y-4">
-            <h3 class="text-base font-semibold text-gray-800">Laporan Laba Rugi Usaha <span class="text-xs text-gray-500 font-normal">(per bulan)</span></h3>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label class="lbl">Pendapatan Usaha (Rp) <span class="req">*</span></label>
-                    <input type="text" inputmode="numeric" data-ribuan data-target="#_pendapatan_usaha" value="<?= esc(old('pendapatan_usaha', $existing['pendapatan_usaha'] ?? '')) ?>" placeholder="0" class="ipt">
-                    <input type="hidden" name="pendapatan_usaha" id="_pendapatan_usaha" value="<?= esc(old('pendapatan_usaha', $existing['pendapatan_usaha'] ?? 0)) ?>" class="calc-field">
-                </div>
-                <div>
-                    <label class="lbl">Pendapatan Lainnya (Rp)</label>
-                    <input type="text" inputmode="numeric" data-ribuan data-target="#_pendapatan_lainnya" value="<?= esc(old('pendapatan_lainnya', $existing['pendapatan_lainnya'] ?? '')) ?>" placeholder="0" class="ipt">
-                    <input type="hidden" name="pendapatan_lainnya" id="_pendapatan_lainnya" value="<?= esc(old('pendapatan_lainnya', $existing['pendapatan_lainnya'] ?? 0)) ?>" class="calc-field">
-                </div>
-                <div class="md:col-span-2">
-                    <label class="lbl font-semibold text-blue-700">Total Pendapatan (Rp)</label>
-                    <input type="text" id="total_pendapatan" readonly value="<?= number_format((int)($existing['total_pendapatan'] ?? 0), 0, ',', '.') ?>" class="ipt bg-blue-50 font-mono text-blue-800 font-semibold">
-                </div>
-
-                <div>
-                    <label class="lbl">Harga Pokok Pembelian (Rp)</label>
-                    <input type="text" inputmode="numeric" data-ribuan data-target="#_hpp_pembelian" value="<?= esc(old('hpp_pembelian', $existing['hpp_pembelian'] ?? '')) ?>" placeholder="0" class="ipt">
-                    <input type="hidden" name="hpp_pembelian" id="_hpp_pembelian" value="<?= esc(old('hpp_pembelian', $existing['hpp_pembelian'] ?? 0)) ?>" class="calc-field">
-                </div>
-                <div>
-                    <label class="lbl">Biaya Operasional Produk (Rp)</label>
-                    <input type="text" inputmode="numeric" data-ribuan data-target="#_biaya_ops_produk" value="<?= esc(old('biaya_ops_produk', $existing['biaya_ops_produk'] ?? '')) ?>" placeholder="0" class="ipt">
-                    <input type="hidden" name="biaya_ops_produk" id="_biaya_ops_produk" value="<?= esc(old('biaya_ops_produk', $existing['biaya_ops_produk'] ?? 0)) ?>" class="calc-field">
-                </div>
-                <div>
-                    <label class="lbl font-semibold text-gray-700">Harga Pokok Penjualan (Rp)</label>
-                    <input type="text" id="hpp" readonly value="<?= number_format((int)($existing['hpp'] ?? 0), 0, ',', '.') ?>" class="ipt bg-gray-50 font-mono">
-                </div>
-                <div>
-                    <label class="lbl font-semibold text-emerald-700">Laba Kotor (Rp)</label>
-                    <input type="text" id="laba_kotor" readonly value="<?= number_format((int)($existing['laba_kotor'] ?? 0), 0, ',', '.') ?>" class="ipt bg-emerald-50 font-mono text-emerald-800 font-semibold">
-                </div>
-            </div>
+        <!-- ── Usaha (Laporan Laba Rugi + Biaya Operasional & Pemasaran) — dinamis, bisa lebih dari 1 ── -->
+        <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Sumber Pendapatan / Usaha</h2>
+            <button type="button" id="addUsaha" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-lg">
+                <i class="fa-solid fa-plus mr-1"></i> Tambah Usaha
+            </button>
         </div>
 
-        <!-- ── Biaya Operasional & Pemasaran ── -->
-        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 space-y-4">
-            <h3 class="text-base font-semibold text-gray-800">Biaya Operasional & Pemasaran</h3>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                    <label class="lbl">Sewa / Kontrak (Rp)</label>
-                    <input type="text" inputmode="numeric" data-ribuan data-target="#_sewa_kontrak" value="<?= esc(old('sewa_kontrak', $existing['sewa_kontrak'] ?? '')) ?>" placeholder="0" class="ipt">
-                    <input type="hidden" name="sewa_kontrak" id="_sewa_kontrak" value="<?= esc(old('sewa_kontrak', $existing['sewa_kontrak'] ?? 0)) ?>" class="calc-field">
+        <div id="usahaList" class="space-y-4">
+            <?php foreach ($usahaList as $i => $item): ?>
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 space-y-4 usaha-block" data-idx="<?= $i ?>">
+                <div class="flex items-center justify-between gap-3">
+                    <h3 class="text-base font-semibold text-gray-800">Usaha #<span class="usaha-number"><?= $i + 1 ?></span></h3>
+                    <button type="button" class="remove-usaha text-xs bg-red-50 hover:bg-red-100 text-red-600 px-2.5 py-1.5 rounded-lg flex-shrink-0">
+                        <i class="fa-solid fa-trash mr-1"></i> Hapus
+                    </button>
                 </div>
+
+                <input type="hidden" name="usaha[<?= $i ?>][id]" value="<?= esc($item['id'] ?? '') ?>">
                 <div>
-                    <label class="lbl">Gaji Pegawai (Rp)</label>
-                    <input type="text" inputmode="numeric" data-ribuan data-target="#_gaji_pegawai" value="<?= esc(old('gaji_pegawai', $existing['gaji_pegawai'] ?? '')) ?>" placeholder="0" class="ipt">
-                    <input type="hidden" name="gaji_pegawai" id="_gaji_pegawai" value="<?= esc(old('gaji_pegawai', $existing['gaji_pegawai'] ?? 0)) ?>" class="calc-field">
+                    <label class="lbl">Nama Usaha / Sumber Pendapatan</label>
+                    <input type="text" name="usaha[<?= $i ?>][nama_usaha]" value="<?= esc($item['nama_usaha'] ?? '') ?>" placeholder="cth. Toko Sembako, Usaha Suami, dll" class="ipt">
                 </div>
+
                 <div>
-                    <label class="lbl">Telepon, Listrik, Air (Rp)</label>
-                    <input type="text" inputmode="numeric" data-ribuan data-target="#_telepon_listrik" value="<?= esc(old('telepon_listrik', $existing['telepon_listrik'] ?? '')) ?>" placeholder="0" class="ipt">
-                    <input type="hidden" name="telepon_listrik" id="_telepon_listrik" value="<?= esc(old('telepon_listrik', $existing['telepon_listrik'] ?? 0)) ?>" class="calc-field">
+                    <h4 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Laporan Laba Rugi Usaha <span class="font-normal">(per bulan)</span></h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="lbl">Pendapatan Usaha (Rp) <span class="req">*</span></label>
+                            <input type="text" inputmode="numeric" data-ribuan data-target="#_pendapatan_usaha_<?= $i ?>" value="<?= esc($item['pendapatan_usaha'] ?? '') ?>" placeholder="0" class="ipt">
+                            <input type="hidden" name="usaha[<?= $i ?>][pendapatan_usaha]" id="_pendapatan_usaha_<?= $i ?>" value="<?= esc($item['pendapatan_usaha'] ?? 0) ?>" class="calc-field">
+                        </div>
+                        <div>
+                            <label class="lbl">Pendapatan Lainnya (Rp)</label>
+                            <input type="text" inputmode="numeric" data-ribuan data-target="#_pendapatan_lainnya_<?= $i ?>" value="<?= esc($item['pendapatan_lainnya'] ?? '') ?>" placeholder="0" class="ipt">
+                            <input type="hidden" name="usaha[<?= $i ?>][pendapatan_lainnya]" id="_pendapatan_lainnya_<?= $i ?>" value="<?= esc($item['pendapatan_lainnya'] ?? 0) ?>" class="calc-field">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="lbl font-semibold text-blue-700">Total Pendapatan (Rp)</label>
+                            <input type="text" id="total_pendapatan_<?= $i ?>" readonly value="<?= number_format((int)($item['total_pendapatan'] ?? 0), 0, ',', '.') ?>" class="ipt bg-blue-50 font-mono text-blue-800 font-semibold">
+                        </div>
+
+                        <div>
+                            <label class="lbl">Harga Pokok Pembelian (Rp)</label>
+                            <input type="text" inputmode="numeric" data-ribuan data-target="#_hpp_pembelian_<?= $i ?>" value="<?= esc($item['hpp_pembelian'] ?? '') ?>" placeholder="0" class="ipt">
+                            <input type="hidden" name="usaha[<?= $i ?>][hpp_pembelian]" id="_hpp_pembelian_<?= $i ?>" value="<?= esc($item['hpp_pembelian'] ?? 0) ?>" class="calc-field">
+                        </div>
+                        <div>
+                            <label class="lbl">Biaya Operasional Produk (Rp)</label>
+                            <input type="text" inputmode="numeric" data-ribuan data-target="#_biaya_ops_produk_<?= $i ?>" value="<?= esc($item['biaya_ops_produk'] ?? '') ?>" placeholder="0" class="ipt">
+                            <input type="hidden" name="usaha[<?= $i ?>][biaya_ops_produk]" id="_biaya_ops_produk_<?= $i ?>" value="<?= esc($item['biaya_ops_produk'] ?? 0) ?>" class="calc-field">
+                        </div>
+                        <div>
+                            <label class="lbl font-semibold text-gray-700">Harga Pokok Penjualan (Rp)</label>
+                            <input type="text" id="hpp_<?= $i ?>" readonly value="<?= number_format((int)($item['hpp'] ?? 0), 0, ',', '.') ?>" class="ipt bg-gray-50 font-mono">
+                        </div>
+                        <div>
+                            <label class="lbl font-semibold text-emerald-700">Laba Kotor (Rp)</label>
+                            <input type="text" id="laba_kotor_<?= $i ?>" readonly value="<?= number_format((int)($item['laba_kotor'] ?? 0), 0, ',', '.') ?>" class="ipt bg-emerald-50 font-mono text-emerald-800 font-semibold">
+                        </div>
+                    </div>
                 </div>
+
                 <div>
-                    <label class="lbl">Transportasi (Rp)</label>
-                    <input type="text" inputmode="numeric" data-ribuan data-target="#_transportasi" value="<?= esc(old('transportasi', $existing['transportasi'] ?? '')) ?>" placeholder="0" class="ipt">
-                    <input type="hidden" name="transportasi" id="_transportasi" value="<?= esc(old('transportasi', $existing['transportasi'] ?? 0)) ?>" class="calc-field">
-                </div>
-                <div>
-                    <label class="lbl">Pengeluaran Lainnya (Rp)</label>
-                    <input type="text" inputmode="numeric" data-ribuan data-target="#_pengeluaran_lainnya" value="<?= esc(old('pengeluaran_lainnya', $existing['pengeluaran_lainnya'] ?? '')) ?>" placeholder="0" class="ipt">
-                    <input type="hidden" name="pengeluaran_lainnya" id="_pengeluaran_lainnya" value="<?= esc(old('pengeluaran_lainnya', $existing['pengeluaran_lainnya'] ?? 0)) ?>" class="calc-field">
-                </div>
-                <div>
-                    <label class="lbl font-semibold text-gray-700">Total Biaya Ops (Rp)</label>
-                    <input type="text" id="total_biaya_ops" readonly value="<?= number_format((int)($existing['total_biaya_ops'] ?? 0), 0, ',', '.') ?>" class="ipt bg-gray-50 font-mono">
-                </div>
-                <div>
-                    <label class="lbl">Biaya Promosi & Iklan (Rp)</label>
-                    <input type="text" inputmode="numeric" data-ribuan data-target="#_biaya_promosi" value="<?= esc(old('biaya_promosi', $existing['biaya_promosi'] ?? '')) ?>" placeholder="0" class="ipt">
-                    <input type="hidden" name="biaya_promosi" id="_biaya_promosi" value="<?= esc(old('biaya_promosi', $existing['biaya_promosi'] ?? 0)) ?>" class="calc-field">
-                </div>
-                <div>
-                    <label class="lbl">Souvenir / Komisi (Rp)</label>
-                    <input type="text" inputmode="numeric" data-ribuan data-target="#_komisi_penjualan" value="<?= esc(old('komisi_penjualan', $existing['komisi_penjualan'] ?? '')) ?>" placeholder="0" class="ipt">
-                    <input type="hidden" name="komisi_penjualan" id="_komisi_penjualan" value="<?= esc(old('komisi_penjualan', $existing['komisi_penjualan'] ?? 0)) ?>" class="calc-field">
-                </div>
-                <div>
-                    <label class="lbl font-semibold text-gray-700">Total Beban Pemasaran (Rp)</label>
-                    <input type="text" id="total_beban_pemasaran" readonly value="<?= number_format((int)($existing['total_beban_pemasaran'] ?? 0), 0, ',', '.') ?>" class="ipt bg-gray-50 font-mono">
-                </div>
-                <div class="md:col-span-3">
-                    <label class="lbl font-bold text-emerald-700">Laba Bersih (Rp)</label>
-                    <input type="text" id="laba_bersih" readonly value="<?= number_format((int)($existing['laba_bersih'] ?? 0), 0, ',', '.') ?>" class="ipt bg-emerald-50 font-mono text-emerald-800 text-base font-bold">
+                    <h4 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Biaya Operasional & Pemasaran</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="lbl">Sewa / Kontrak (Rp)</label>
+                            <input type="text" inputmode="numeric" data-ribuan data-target="#_sewa_kontrak_<?= $i ?>" value="<?= esc($item['sewa_kontrak'] ?? '') ?>" placeholder="0" class="ipt">
+                            <input type="hidden" name="usaha[<?= $i ?>][sewa_kontrak]" id="_sewa_kontrak_<?= $i ?>" value="<?= esc($item['sewa_kontrak'] ?? 0) ?>" class="calc-field">
+                        </div>
+                        <div>
+                            <label class="lbl">Gaji Pegawai (Rp)</label>
+                            <input type="text" inputmode="numeric" data-ribuan data-target="#_gaji_pegawai_<?= $i ?>" value="<?= esc($item['gaji_pegawai'] ?? '') ?>" placeholder="0" class="ipt">
+                            <input type="hidden" name="usaha[<?= $i ?>][gaji_pegawai]" id="_gaji_pegawai_<?= $i ?>" value="<?= esc($item['gaji_pegawai'] ?? 0) ?>" class="calc-field">
+                        </div>
+                        <div>
+                            <label class="lbl">Telepon, Listrik, Air (Rp)</label>
+                            <input type="text" inputmode="numeric" data-ribuan data-target="#_telepon_listrik_<?= $i ?>" value="<?= esc($item['telepon_listrik'] ?? '') ?>" placeholder="0" class="ipt">
+                            <input type="hidden" name="usaha[<?= $i ?>][telepon_listrik]" id="_telepon_listrik_<?= $i ?>" value="<?= esc($item['telepon_listrik'] ?? 0) ?>" class="calc-field">
+                        </div>
+                        <div>
+                            <label class="lbl">Transportasi (Rp)</label>
+                            <input type="text" inputmode="numeric" data-ribuan data-target="#_transportasi_<?= $i ?>" value="<?= esc($item['transportasi'] ?? '') ?>" placeholder="0" class="ipt">
+                            <input type="hidden" name="usaha[<?= $i ?>][transportasi]" id="_transportasi_<?= $i ?>" value="<?= esc($item['transportasi'] ?? 0) ?>" class="calc-field">
+                        </div>
+                        <div>
+                            <label class="lbl">Pengeluaran Lainnya (Rp)</label>
+                            <input type="text" inputmode="numeric" data-ribuan data-target="#_pengeluaran_lainnya_<?= $i ?>" value="<?= esc($item['pengeluaran_lainnya'] ?? '') ?>" placeholder="0" class="ipt">
+                            <input type="hidden" name="usaha[<?= $i ?>][pengeluaran_lainnya]" id="_pengeluaran_lainnya_<?= $i ?>" value="<?= esc($item['pengeluaran_lainnya'] ?? 0) ?>" class="calc-field">
+                        </div>
+                        <div>
+                            <label class="lbl font-semibold text-gray-700">Total Biaya Ops (Rp)</label>
+                            <input type="text" id="total_biaya_ops_<?= $i ?>" readonly value="<?= number_format((int)($item['total_biaya_ops'] ?? 0), 0, ',', '.') ?>" class="ipt bg-gray-50 font-mono">
+                        </div>
+                        <div>
+                            <label class="lbl">Biaya Promosi & Iklan (Rp)</label>
+                            <input type="text" inputmode="numeric" data-ribuan data-target="#_biaya_promosi_<?= $i ?>" value="<?= esc($item['biaya_promosi'] ?? '') ?>" placeholder="0" class="ipt">
+                            <input type="hidden" name="usaha[<?= $i ?>][biaya_promosi]" id="_biaya_promosi_<?= $i ?>" value="<?= esc($item['biaya_promosi'] ?? 0) ?>" class="calc-field">
+                        </div>
+                        <div>
+                            <label class="lbl">Souvenir / Komisi (Rp)</label>
+                            <input type="text" inputmode="numeric" data-ribuan data-target="#_komisi_penjualan_<?= $i ?>" value="<?= esc($item['komisi_penjualan'] ?? '') ?>" placeholder="0" class="ipt">
+                            <input type="hidden" name="usaha[<?= $i ?>][komisi_penjualan]" id="_komisi_penjualan_<?= $i ?>" value="<?= esc($item['komisi_penjualan'] ?? 0) ?>" class="calc-field">
+                        </div>
+                        <div>
+                            <label class="lbl font-semibold text-gray-700">Total Beban Pemasaran (Rp)</label>
+                            <input type="text" id="total_beban_pemasaran_<?= $i ?>" readonly value="<?= number_format((int)($item['total_beban_pemasaran'] ?? 0), 0, ',', '.') ?>" class="ipt bg-gray-50 font-mono">
+                        </div>
+                        <div class="md:col-span-3">
+                            <label class="lbl font-bold text-emerald-700">Laba Bersih (Rp)</label>
+                            <input type="text" id="laba_bersih_<?= $i ?>" readonly value="<?= number_format((int)($item['laba_bersih'] ?? 0), 0, ',', '.') ?>" class="ipt bg-emerald-50 font-mono text-emerald-800 text-base font-bold">
+                        </div>
+                    </div>
                 </div>
             </div>
+            <?php endforeach; ?>
         </div>
 
-        <!-- ── Analisa Rasio Keuangan ── -->
-        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 space-y-4">
+        <!-- ── Analisa Rasio Keuangan — final, 1x per pengajuan (gabungan semua usaha) ── -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 space-y-4" id="rasioKeuangan">
             <h3 class="text-base font-semibold text-gray-800">Analisa Rasio Keuangan</h3>
+
+            <div>
+                <label class="lbl font-bold text-emerald-700">Total Laba Bersih Gabungan (Rp) <span class="text-xs text-gray-500 font-normal">(seluruh usaha di atas)</span></label>
+                <input type="text" id="total_laba_bersih_gabungan" readonly value="<?= number_format((int)($existing['laba_bersih'] ?? 0), 0, ',', '.') ?>" class="ipt bg-emerald-50 font-mono text-emerald-800 text-base font-bold">
+            </div>
+
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                     <label class="lbl">Biaya Rumah Tangga / Prive (Rp) <span class="req">*</span></label>
@@ -147,12 +178,12 @@
                 <div>
                     <label class="lbl font-semibold text-blue-700">Disposable Income (Rp)</label>
                     <input type="text" id="disposable_income" readonly value="<?= number_format((int)($existing['disposable_income'] ?? 0), 0, ',', '.') ?>" class="ipt bg-blue-50 font-mono text-blue-800 font-semibold">
-                    <p class="text-xs text-gray-500 mt-1">= Laba Bersih − Biaya Rumah Tangga</p>
+                    <p class="text-xs text-gray-500 mt-1">= Total Laba Bersih Gabungan − Biaya Rumah Tangga</p>
                 </div>
                 <div>
                     <label class="lbl font-semibold text-indigo-700">RPC — Repayment Capacity (Rp)</label>
                     <input type="text" id="rpc" readonly value="<?= number_format((int)($existing['rpc'] ?? 0), 0, ',', '.') ?>" class="ipt bg-indigo-50 font-mono text-indigo-800 font-semibold">
-                    <p class="text-xs text-gray-500 mt-1">= 75% × Laba Bersih</p>
+                    <p class="text-xs text-gray-500 mt-1">= 75% × Total Laba Bersih Gabungan</p>
                 </div>
                 <div>
                     <label class="lbl font-bold" id="ratio_rpc_label">Rasio RPC / Total Angsuran (kali)</label>
@@ -195,16 +226,11 @@
 </style>
 <script>
 (function () {
-    var fields = [
-        'pendapatan_usaha','pendapatan_lainnya',
-        'hpp_pembelian','biaya_ops_produk',
-        'sewa_kontrak','gaji_pegawai','telepon_listrik','transportasi','pengeluaran_lainnya',
-        'biaya_promosi','komisi_penjualan',
-        'biaya_rumah_tangga','angsuran_berjalan','angsuran_baru'
-    ];
+    var usahaList = document.getElementById('usahaList');
+    var counter   = <?= count($usahaList) ?>;
 
-    function val(name) {
-        var el = document.querySelector('[name="' + name + '"]');
+    function val(id) {
+        var el = document.getElementById(id);
         return el ? (parseFloat(el.value) || 0) : 0;
     }
     function setField(id, v) {
@@ -215,32 +241,183 @@
         }
     }
 
-    function recalc() {
-        var totalPendapatan      = val('pendapatan_usaha') + val('pendapatan_lainnya');
-        var hpp                  = val('hpp_pembelian') + val('biaya_ops_produk');
-        var labaKotor            = totalPendapatan - hpp;
-        var totalBiayaOps        = val('sewa_kontrak') + val('gaji_pegawai') + val('telepon_listrik') + val('transportasi') + val('pengeluaran_lainnya');
-        var totalBebanPemasaran  = val('biaya_promosi') + val('komisi_penjualan');
-        var labaBersih           = labaKotor - totalBiayaOps - totalBebanPemasaran;
-        var disposable           = labaBersih - val('biaya_rumah_tangga');
-        var rpc                  = Math.round(labaBersih * 0.75);
-        var totalAngsuran        = val('angsuran_berjalan') + val('angsuran_baru');
-        var idir                 = disposable > 0 ? ((totalAngsuran / disposable) * 100) : 0;
+    function usahaBlockHTML(idx) {
+        return `<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 space-y-4 usaha-block" data-idx="${idx}">
+            <div class="flex items-center justify-between gap-3">
+                <h3 class="text-base font-semibold text-gray-800">Usaha #<span class="usaha-number">${idx + 1}</span></h3>
+                <button type="button" class="remove-usaha text-xs bg-red-50 hover:bg-red-100 text-red-600 px-2.5 py-1.5 rounded-lg flex-shrink-0">
+                    <i class="fa-solid fa-trash mr-1"></i> Hapus
+                </button>
+            </div>
 
-        setField('total_pendapatan',     totalPendapatan);
-        setField('hpp',                  hpp);
-        setField('laba_kotor',           labaKotor);
-        setField('total_biaya_ops',      totalBiayaOps);
-        setField('total_beban_pemasaran',totalBebanPemasaran);
-        setField('laba_bersih',          labaBersih);
-        setField('disposable_income',    disposable);
-        setField('rpc',                  rpc);
+            <div>
+                <label class="lbl">Nama Usaha / Sumber Pendapatan</label>
+                <input type="text" name="usaha[${idx}][nama_usaha]" placeholder="cth. Toko Sembako, Usaha Suami, dll" class="ipt">
+            </div>
+
+            <div>
+                <h4 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Laporan Laba Rugi Usaha <span class="font-normal">(per bulan)</span></h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="lbl">Pendapatan Usaha (Rp) <span class="req">*</span></label>
+                        <input type="text" inputmode="numeric" data-ribuan data-target="#_pendapatan_usaha_${idx}" placeholder="0" class="ipt">
+                        <input type="hidden" name="usaha[${idx}][pendapatan_usaha]" id="_pendapatan_usaha_${idx}" class="calc-field">
+                    </div>
+                    <div>
+                        <label class="lbl">Pendapatan Lainnya (Rp)</label>
+                        <input type="text" inputmode="numeric" data-ribuan data-target="#_pendapatan_lainnya_${idx}" placeholder="0" class="ipt">
+                        <input type="hidden" name="usaha[${idx}][pendapatan_lainnya]" id="_pendapatan_lainnya_${idx}" class="calc-field">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="lbl font-semibold text-blue-700">Total Pendapatan (Rp)</label>
+                        <input type="text" id="total_pendapatan_${idx}" readonly value="0" class="ipt bg-blue-50 font-mono text-blue-800 font-semibold">
+                    </div>
+
+                    <div>
+                        <label class="lbl">Harga Pokok Pembelian (Rp)</label>
+                        <input type="text" inputmode="numeric" data-ribuan data-target="#_hpp_pembelian_${idx}" placeholder="0" class="ipt">
+                        <input type="hidden" name="usaha[${idx}][hpp_pembelian]" id="_hpp_pembelian_${idx}" class="calc-field">
+                    </div>
+                    <div>
+                        <label class="lbl">Biaya Operasional Produk (Rp)</label>
+                        <input type="text" inputmode="numeric" data-ribuan data-target="#_biaya_ops_produk_${idx}" placeholder="0" class="ipt">
+                        <input type="hidden" name="usaha[${idx}][biaya_ops_produk]" id="_biaya_ops_produk_${idx}" class="calc-field">
+                    </div>
+                    <div>
+                        <label class="lbl font-semibold text-gray-700">Harga Pokok Penjualan (Rp)</label>
+                        <input type="text" id="hpp_${idx}" readonly value="0" class="ipt bg-gray-50 font-mono">
+                    </div>
+                    <div>
+                        <label class="lbl font-semibold text-emerald-700">Laba Kotor (Rp)</label>
+                        <input type="text" id="laba_kotor_${idx}" readonly value="0" class="ipt bg-emerald-50 font-mono text-emerald-800 font-semibold">
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <h4 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Biaya Operasional &amp; Pemasaran</h4>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="lbl">Sewa / Kontrak (Rp)</label>
+                        <input type="text" inputmode="numeric" data-ribuan data-target="#_sewa_kontrak_${idx}" placeholder="0" class="ipt">
+                        <input type="hidden" name="usaha[${idx}][sewa_kontrak]" id="_sewa_kontrak_${idx}" class="calc-field">
+                    </div>
+                    <div>
+                        <label class="lbl">Gaji Pegawai (Rp)</label>
+                        <input type="text" inputmode="numeric" data-ribuan data-target="#_gaji_pegawai_${idx}" placeholder="0" class="ipt">
+                        <input type="hidden" name="usaha[${idx}][gaji_pegawai]" id="_gaji_pegawai_${idx}" class="calc-field">
+                    </div>
+                    <div>
+                        <label class="lbl">Telepon, Listrik, Air (Rp)</label>
+                        <input type="text" inputmode="numeric" data-ribuan data-target="#_telepon_listrik_${idx}" placeholder="0" class="ipt">
+                        <input type="hidden" name="usaha[${idx}][telepon_listrik]" id="_telepon_listrik_${idx}" class="calc-field">
+                    </div>
+                    <div>
+                        <label class="lbl">Transportasi (Rp)</label>
+                        <input type="text" inputmode="numeric" data-ribuan data-target="#_transportasi_${idx}" placeholder="0" class="ipt">
+                        <input type="hidden" name="usaha[${idx}][transportasi]" id="_transportasi_${idx}" class="calc-field">
+                    </div>
+                    <div>
+                        <label class="lbl">Pengeluaran Lainnya (Rp)</label>
+                        <input type="text" inputmode="numeric" data-ribuan data-target="#_pengeluaran_lainnya_${idx}" placeholder="0" class="ipt">
+                        <input type="hidden" name="usaha[${idx}][pengeluaran_lainnya]" id="_pengeluaran_lainnya_${idx}" class="calc-field">
+                    </div>
+                    <div>
+                        <label class="lbl font-semibold text-gray-700">Total Biaya Ops (Rp)</label>
+                        <input type="text" id="total_biaya_ops_${idx}" readonly value="0" class="ipt bg-gray-50 font-mono">
+                    </div>
+                    <div>
+                        <label class="lbl">Biaya Promosi & Iklan (Rp)</label>
+                        <input type="text" inputmode="numeric" data-ribuan data-target="#_biaya_promosi_${idx}" placeholder="0" class="ipt">
+                        <input type="hidden" name="usaha[${idx}][biaya_promosi]" id="_biaya_promosi_${idx}" class="calc-field">
+                    </div>
+                    <div>
+                        <label class="lbl">Souvenir / Komisi (Rp)</label>
+                        <input type="text" inputmode="numeric" data-ribuan data-target="#_komisi_penjualan_${idx}" placeholder="0" class="ipt">
+                        <input type="hidden" name="usaha[${idx}][komisi_penjualan]" id="_komisi_penjualan_${idx}" class="calc-field">
+                    </div>
+                    <div>
+                        <label class="lbl font-semibold text-gray-700">Total Beban Pemasaran (Rp)</label>
+                        <input type="text" id="total_beban_pemasaran_${idx}" readonly value="0" class="ipt bg-gray-50 font-mono">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="lbl font-bold text-emerald-700">Laba Bersih (Rp)</label>
+                        <input type="text" id="laba_bersih_${idx}" readonly value="0" class="ipt bg-emerald-50 font-mono text-emerald-800 text-base font-bold">
+                    </div>
+                </div>
+            </div>
+        </div>`;
+    }
+
+    function bindNewBlock(block) {
+        block.querySelectorAll('[data-ribuan]').forEach(function (inp) {
+            ribuan_default(inp);
+            inp.addEventListener('input', function () { ribuan_sync(this); });
+            inp.addEventListener('blur',  function () { ribuan_default(this); });
+        });
+    }
+
+    function updateRemoveButtons() {
+        var blocks  = usahaList.querySelectorAll('.usaha-block');
+        var disable = blocks.length <= 1;
+        blocks.forEach(function (block) {
+            var btn = block.querySelector('.remove-usaha');
+            if (!btn) return;
+            btn.disabled = disable;
+            btn.classList.toggle('opacity-40', disable);
+            btn.classList.toggle('cursor-not-allowed', disable);
+        });
+    }
+
+    function renumber() {
+        usahaList.querySelectorAll('.usaha-block').forEach(function (block, i) {
+            var numEl = block.querySelector('.usaha-number');
+            if (numEl) numEl.textContent = (i + 1);
+        });
+        updateRemoveButtons();
+    }
+
+    function recalcUsahaBlock(block) {
+        var idx = block.dataset.idx;
+        function v(key) { return val('_' + key + '_' + idx); }
+
+        var totalPendapatan     = v('pendapatan_usaha') + v('pendapatan_lainnya');
+        var hpp                 = v('hpp_pembelian') + v('biaya_ops_produk');
+        var labaKotor           = totalPendapatan - hpp;
+        var totalBiayaOps       = v('sewa_kontrak') + v('gaji_pegawai') + v('telepon_listrik') + v('transportasi') + v('pengeluaran_lainnya');
+        var totalBebanPemasaran = v('biaya_promosi') + v('komisi_penjualan');
+        var labaBersih          = labaKotor - totalBiayaOps - totalBebanPemasaran;
+
+        setField('total_pendapatan_' + idx,      totalPendapatan);
+        setField('hpp_' + idx,                   hpp);
+        setField('laba_kotor_' + idx,             labaKotor);
+        setField('total_biaya_ops_' + idx,       totalBiayaOps);
+        setField('total_beban_pemasaran_' + idx, totalBebanPemasaran);
+        setField('laba_bersih_' + idx,           labaBersih);
+
+        return labaBersih;
+    }
+
+    function recalcAll() {
+        var totalLabaBersih = 0;
+        usahaList.querySelectorAll('.usaha-block').forEach(function (block) {
+            totalLabaBersih += recalcUsahaBlock(block);
+        });
+        setField('total_laba_bersih_gabungan', totalLabaBersih);
+
+        var disposable    = totalLabaBersih - val('_biaya_rumah_tangga');
+        var rpc            = Math.round(totalLabaBersih * 0.75);
+        var totalAngsuran = val('_angsuran_berjalan') + val('_angsuran_baru');
+        var idir           = disposable > 0 ? ((totalAngsuran / disposable) * 100) : 0;
+
+        setField('disposable_income', disposable);
+        setField('rpc',               rpc);
 
         var ratioRpc = totalAngsuran > 0 ? (rpc / totalAngsuran) : 0;
 
-        var idirEl    = document.getElementById('idir');
-        var ratioEl   = document.getElementById('ratio_rpc');
-        var ratioLbl  = document.getElementById('ratio_rpc_label');
+        var idirEl   = document.getElementById('idir');
+        var ratioEl  = document.getElementById('ratio_rpc');
+        var ratioLbl = document.getElementById('ratio_rpc_label');
 
         if (idirEl) idirEl.value = idir.toFixed(2);
         if (ratioEl) {
@@ -273,11 +450,32 @@
         }
     }
 
-    document.querySelectorAll('.calc-field').forEach(function(el) {
-        el.addEventListener('input', recalc);
+    document.getElementById('addUsaha').addEventListener('click', function () {
+        var wrap = document.createElement('div');
+        wrap.innerHTML = usahaBlockHTML(counter++);
+        var block = wrap.firstElementChild;
+        usahaList.appendChild(block);
+        bindNewBlock(block);
+        renumber();
+        recalcAll();
     });
 
-    recalc();
+    usahaList.addEventListener('click', function (e) {
+        var btn = e.target.closest('.remove-usaha');
+        if (!btn || btn.disabled) return;
+        if (usahaList.querySelectorAll('.usaha-block').length <= 1) return;
+        btn.closest('.usaha-block').remove();
+        renumber();
+        recalcAll();
+    });
+
+    // Delegated di document supaya blok usaha baru (ditambah via JS) otomatis ikut terhitung.
+    document.addEventListener('input', function (e) {
+        if (e.target.classList && e.target.classList.contains('calc-field')) recalcAll();
+    });
+
+    renumber();
+    recalcAll();
 })();
 </script>
 <?= $this->endSection() ?>
