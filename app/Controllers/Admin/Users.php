@@ -58,7 +58,7 @@ class Users extends BaseController
             'email'        => 'required|valid_email|is_unique[users.email]',
             'password'     => 'required|min_length[6]',
             'nama_lengkap' => 'required|max_length[200]',
-            'role'         => 'required|in_list[sales,analis,pimpinan,admin,administrator,reviewer,pejabat_risk,pejabat_bisnis]',
+            'role'         => 'required|in_list[sales,analis,pimpinan,admin,pejabat,superadmin]',
             'cabang_id'    => 'permit_empty|integer',
             'pin'          => 'permit_empty|exact_length[6]|numeric',
         ];
@@ -116,7 +116,7 @@ class Users extends BaseController
         $rules = [
             'email'        => "required|valid_email|is_unique[users.email,id,{$id}]",
             'nama_lengkap' => 'required|max_length[200]',
-            'role'         => 'required|in_list[sales,analis,pimpinan,admin,administrator,reviewer,pejabat_risk,pejabat_bisnis]',
+            'role'         => 'required|in_list[sales,analis,pimpinan,admin,pejabat,superadmin]',
             'cabang_id'    => 'permit_empty|integer',
             'pin'          => 'permit_empty|exact_length[6]|numeric',
         ];
@@ -164,5 +164,24 @@ class Users extends BaseController
         audit_log('users', $id, 'delete', $current, null);
 
         return redirect()->to('/admin/users')->with('success', 'User berhasil dihapus.');
+    }
+
+    /**
+     * Reset 2FA user (jaga-jaga kehilangan HP & recovery code sekaligus) — user
+     * bersangkutan akan diwajibkan setup ulang 2FA pada login berikutnya.
+     */
+    public function resetTwoFactor(string $hash)
+    {
+        $id      = hid_decode($hash);
+        $current = $this->userModel->find($id);
+
+        if ($current === null) {
+            return redirect()->to('/admin/users')->with('error', 'User tidak ditemukan.');
+        }
+
+        $this->userModel->disableTwoFactor($id);
+        audit_log('users', $id, 'reset_2fa', ['two_factor_enabled' => $current['two_factor_enabled']], ['two_factor_enabled' => 0]);
+
+        return redirect()->to('/admin/users')->with('success', '2FA untuk user "' . $current['username'] . '" berhasil direset. User wajib setup ulang saat login berikutnya.');
     }
 }

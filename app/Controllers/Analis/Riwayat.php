@@ -21,7 +21,7 @@ class Riwayat extends BaseController
         $filterBy = $this->request->getGet('filter_by') ?: 'no_aplikasi';
         $dari     = $this->request->getGet('dari');
         $sampai   = $this->request->getGet('sampai');
-        $cabangId = session('role') !== 'admin' ? (int) session('cabang_id') : null;
+        $cabangId = (int) session('cabang_id');
 
         $rows = $this->pengajuanModel->paginateRiwayat(PengajuanModel::ALL_STATUSES, $status, $keyword, 15, $cabangId, $filterBy, $dari, $sampai);
 
@@ -48,7 +48,7 @@ class Riwayat extends BaseController
         $filterBy = $this->request->getGet('filter_by') ?: 'no_aplikasi';
         $dari     = $this->request->getGet('dari');
         $sampai   = $this->request->getGet('sampai');
-        $cabangId = session('role') !== 'admin' ? (int) session('cabang_id') : null;
+        $cabangId = (int) session('cabang_id');
 
         $rows = $this->pengajuanModel->allRiwayat(PengajuanModel::ALL_STATUSES, $status, $keyword, $cabangId, $filterBy, $dari, $sampai);
 

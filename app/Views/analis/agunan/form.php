@@ -15,11 +15,11 @@
             <label class="block text-xs font-semibold text-gray-600 mb-1">Jenis Agunan <span class="text-red-500">*</span></label>
             <select name="jenis_agunan" required class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:border-primary-500">
                 <option value="">— Pilih Jenis —</option>
-                <?php foreach (['Tanah Kosong','Tanah & Bangunan','Kios','Ruko','Kendaraan','Deposito','Tabungan'] as $j): ?>
+                <?php foreach (['Tanah Kosong','Tanah & Bangunan','Kios','Ruko','Kendaraan Bekas','Deposito','Tabungan'] as $j): ?>
                 <option value="<?= $j ?>"><?= $j ?></option>
                 <?php endforeach; ?>
             </select>
-            <p class="text-xs text-gray-500 mt-1">Untuk Tanah Kosong / Tanah & Bangunan / Kendaraan: akan diarahkan ke form detail taksasi.</p>
+            <p class="text-xs text-gray-500 mt-1">Untuk Tanah Kosong / Tanah & Bangunan / Kendaraan Bekas: akan diarahkan ke form detail taksasi.</p>
         </div>
 
         <div class="flex justify-end gap-2 pt-2">

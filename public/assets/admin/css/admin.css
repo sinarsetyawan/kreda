@@ -80,3 +80,70 @@
 @media (max-width: 640px) {
     .topbar-search { display: none !important; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   Decorative background accents (dashboard shell)
+   Soft blurred gradient blobs in corners + a faint dot-grid accent.
+   z-index:-1 keeps them behind the root canvas' own background but
+   below every real element (sidebar/topbar/content stay fully opaque
+   on top) regardless of DOM order — no stacking-context juggling needed.
+═══════════════════════════════════════════════════════════════════ */
+body::before,
+body::after {
+    content: '';
+    position: fixed;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: 50%;
+    filter: blur(80px);
+}
+
+body::before {
+    top: -12%;
+    right: -8%;
+    width: 520px;
+    height: 520px;
+    background: radial-gradient(circle at center, #f5c4e0 0%, rgba(245, 196, 224, 0) 70%);
+    opacity: .65;
+}
+
+body::after {
+    bottom: -14%;
+    left: -8%;
+    width: 560px;
+    height: 560px;
+    background: radial-gradient(circle at center, #b7c6fb 0%, rgba(183, 198, 251, 0) 70%);
+    opacity: .6;
+}
+
+/* Small dedicated accent behind the sidebar's bottom user-profile block —
+   guarantees the blue/purple corner motif is visible there even when the
+   large body-level blob happens to be covered by page content elsewhere. */
+.sidebar-footer-accent::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: -30px;
+    bottom: -40px;
+    width: 160px;
+    height: 160px;
+    border-radius: 50%;
+    background: radial-gradient(circle at center, #b7c6fb 0%, rgba(183, 198, 251, 0) 72%);
+    filter: blur(18px);
+    opacity: .7;
+    pointer-events: none;
+}
+
+.app-bg-dots {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 320px;
+    height: 260px;
+    z-index: -1;
+    pointer-events: none;
+    background-image: radial-gradient(circle, rgba(15, 23, 42, .16) 1.4px, transparent 1.6px);
+    background-size: 18px 18px;
+    -webkit-mask-image: radial-gradient(circle at 100% 0%, rgba(0, 0, 0, .9), transparent 70%);
+    mask-image: radial-gradient(circle at 100% 0%, rgba(0, 0, 0, .9), transparent 70%);
+}

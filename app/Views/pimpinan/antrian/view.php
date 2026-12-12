@@ -8,7 +8,7 @@ $fasilitas = $summary['fasilitas'] ?? [];
 $agunanList= $summary['agunan']    ?? [];
 $mak       = $summary['mak']       ?? null;
 $plafondRek = (int) ($mak['plafond_direkomendasikan'] ?? 0);
-$canDecide = $pengajuan['status'] === 'RECOMMENDED';
+$canDecide = ($canDecide ?? true) && $pengajuan['status'] === 'RECOMMENDED';
 
 function rp(int $v): string { return 'Rp ' . number_format($v, 0, ',', '.'); }
 ?>
@@ -33,6 +33,27 @@ function rp(int $v): string { return 'Rp ' . number_format($v, 0, ',', '.'); }
             <span class="text-[11px] font-bold px-3 py-1.5 rounded-full <?= status_badge_class($pengajuan['status']) ?>">
                 <?= esc($pengajuan['status']) ?>
             </span>
+            <a href="<?= base_url('analis/mak/cetak/' . hid_encode((int) $pengajuan['id'])) ?>" target="_blank"
+               class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium px-4 py-1.5 rounded-lg">
+                <i class="fa-solid fa-print mr-1"></i> Cetak MAK
+            </a>
+            <?php if ($pengajuan['status'] === 'APPROVED'): ?>
+                <?php if (session('role') === 'admin'): ?>
+                <a href="<?= base_url('sppk/form/' . hid_encode((int) $pengajuan['id'])) ?>"
+                   class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium px-4 py-1.5 rounded-lg">
+                    <i class="fa-solid fa-file-signature mr-1"></i> Cetak SPPK
+                </a>
+                <?php elseif (in_array(session('role'), ['pimpinan', 'pejabat'], true)): ?>
+                    <?php if (! empty($sppk)): ?>
+                    <a href="<?= base_url('sppk/cetak/' . hid_encode((int) $pengajuan['id'])) ?>" target="_blank"
+                       class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium px-4 py-1.5 rounded-lg">
+                        <i class="fa-solid fa-file-signature mr-1"></i> Lihat SPPK
+                    </a>
+                    <?php else: ?>
+                    <span class="text-xs text-gray-400 italic px-1">SPPK belum dibuat admin</span>
+                    <?php endif; ?>
+                <?php endif; ?>
+            <?php endif; ?>
             <?php if ($canDecide): ?>
                 <?php if (! $pin_exists): ?>
                 <span class="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">

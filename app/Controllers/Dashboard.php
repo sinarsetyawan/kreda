@@ -18,8 +18,7 @@ class Dashboard extends BaseController
         ];
 
         // Role branch-level (sales/analis/pimpinan) selalu terikat 1 cabang; role lain
-        // (admin, administrator, reviewer, pejabat_risk, pejabat_bisnis) melihat lintas cabang —
-        // beberapa di antaranya (reviewer/pejabat_risk/pejabat_bisnis) malah cabang_id-nya NULL di DB.
+        // (admin, superadmin, pejabat) melihat lintas cabang — cabang_id-nya NULL di DB.
         $isGlobalRole = ! in_array(session('role'), ['sales', 'analis', 'pimpinan'], true);
         $cabangId     = $isGlobalRole
             ? ($this->request->getGet('cabang_id') !== null && $this->request->getGet('cabang_id') !== ''
@@ -79,6 +78,15 @@ class Dashboard extends BaseController
         $total = $model->countByStageFiltered($stage, $cabangId, $dari, $sampai);
         $rows  = $model->listByStage($stage, $cabangId, $perPage, $page, $dari, $sampai);
 
+        $detailBase = match (session('role')) {
+            'sales'               => 'sales/prospek/view/',
+            'analis'              => 'analis/antrian/view/',
+            'pimpinan'            => 'pimpinan/antrian/view/',
+            'pejabat'             => 'ho/pejabat/view/',
+            'admin', 'superadmin' => 'ho/admin/view/',
+            default               => null,
+        };
+
         return view('dashboard/_monitoring_table', [
             'rows'          => $rows,
             'total'         => $total,
@@ -86,6 +94,7 @@ class Dashboard extends BaseController
             'perPage'       => $perPage,
             'totalPages'    => (int) max(1, ceil($total / $perPage)),
             'showCabangCol' => $cabangId === null,
+            'detailBase'    => $detailBase,
         ]);
     }
 

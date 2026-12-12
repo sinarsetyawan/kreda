@@ -25,7 +25,7 @@ class Antrian extends BaseController
         $dari     = $this->request->getGet('dari');
         $sampai   = $this->request->getGet('sampai');
         $analisId = (int) session('user_id');
-        $cabangId = session('role') !== 'admin' ? (int) session('cabang_id') : null;
+        $cabangId = (int) session('cabang_id');
 
         // hanya terima status yang dikenal; selain itu dianggap "Semua Status"
         if (! in_array($status, array_values(PengajuanModel::ANTRIAN_ANALIS_STATUS), true)) {
@@ -56,7 +56,7 @@ class Antrian extends BaseController
         $dari     = $this->request->getGet('dari');
         $sampai   = $this->request->getGet('sampai');
         $analisId = (int) session('user_id');
-        $cabangId = session('role') !== 'admin' ? (int) session('cabang_id') : null;
+        $cabangId = (int) session('cabang_id');
 
         if (! in_array($status, array_values(PengajuanModel::ANTRIAN_ANALIS_STATUS), true)) {
             $status = null;
@@ -192,9 +192,6 @@ class Antrian extends BaseController
 
     private function dalamCabang(array $pengajuan): bool
     {
-        if (session('role') === 'admin') {
-            return true;
-        }
         return (int) $pengajuan['cabang_id'] === (int) session('cabang_id');
     }
 }

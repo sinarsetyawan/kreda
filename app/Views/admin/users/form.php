@@ -28,11 +28,9 @@
                         'sales'          => 'Sales',
                         'analis'         => 'Analis',
                         'pimpinan'       => 'Pimpinan',
-                        'administrator'  => 'Administrator (Sistem)',
+                        'superadmin'     => 'Super Admin',
                         'admin'          => 'Admin (Kantor Pusat)',
-                        'reviewer'       => 'Reviewer (Kantor Pusat)',
-                        'pejabat_risk'   => 'Pejabat Risk (Kantor Pusat)',
-                        'pejabat_bisnis' => 'Pejabat Bisnis (Kantor Pusat)',
+                        'pejabat'        => 'Pejabat (Kantor Pusat)',
                     ];
                     foreach ($roleLabels as $r => $label): ?>
                     <option value="<?= $r ?>" <?= (old('role', $user['role'] ?? 'sales') === $r) ? 'selected' : '' ?>><?= esc($label) ?></option>

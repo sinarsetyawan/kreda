@@ -15,6 +15,7 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 
+/docs
 # Recycle Bin used on file shares
 $RECYCLE.BIN/
 
@@ -124,3 +125,6 @@ _modules/*
 
 /results/
 /phpunit*.xml
+
+# Dokumen internal (penawaran, dsb) — tidak untuk masuk repo
+/docs/

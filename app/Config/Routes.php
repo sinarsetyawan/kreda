@@ -12,6 +12,13 @@ $routes->get('login',               'Login::index');
 $routes->post('login/authenticate', 'Login::authenticate');
 $routes->get('logout',              'Login::logout');
 
+// 2FA (Google Authenticator) — bagian dari alur login, belum "logged in" penuh
+$routes->get('login/setup-2fa',                 'TwoFactor::setup');
+$routes->post('login/setup-2fa',                'TwoFactor::confirmSetup');
+$routes->get('login/setup-2fa/recovery-codes',  'TwoFactor::recoveryCodes');
+$routes->get('login/verify-2fa',                'TwoFactor::verify');
+$routes->post('login/verify-2fa',               'TwoFactor::verifyCode');
+
 // Lupa / Reset Password
 $routes->get('forgot-password',           'Login::forgotPassword');
 $routes->post('forgot-password',          'Login::sendResetLink');
@@ -39,9 +46,9 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
     $routes->post('profil/pin',      'Profil::pin');
 
     // ══════════════════════════════════════════════════════════
-    // MODUL ADMIN (konfigurasi sistem) — role:administrator
+    // MODUL ADMIN (konfigurasi sistem) — role:superadmin
     // ══════════════════════════════════════════════════════════
-    $routes->group('admin', ['filter' => 'role:administrator', 'namespace' => 'App\Controllers\Admin'], function (RouteCollection $routes) {
+    $routes->group('admin', ['filter' => 'role:superadmin', 'namespace' => 'App\Controllers\Admin'], function (RouteCollection $routes) {
 
         // Manajemen User
         $routes->get('users',                'Users::index');
@@ -50,6 +57,7 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
         $routes->get('users/edit/(:segment)',    'Users::edit/$1');
         $routes->post('users/update/(:segment)', 'Users::update/$1');
         $routes->get('users/delete/(:segment)',  'Users::delete/$1');
+        $routes->post('users/reset-2fa/(:segment)', 'Users::resetTwoFactor/$1');
 
         // Master Cabang
         $routes->get('master/cabang',                'MasterCabang::index');
@@ -83,13 +91,20 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
         $routes->post('master/produk-kredit/update/(:segment)', 'MasterProdukKredit::update/$1');
         $routes->get('master/produk-kredit/delete/(:segment)',  'MasterProdukKredit::delete/$1');
 
+        $routes->get('master/kriteria-skor-kendaraan',                'MasterKriteriaSkorKendaraan::index');
+        $routes->get('master/kriteria-skor-kendaraan/create',         'MasterKriteriaSkorKendaraan::create');
+        $routes->post('master/kriteria-skor-kendaraan/store',         'MasterKriteriaSkorKendaraan::store');
+        $routes->get('master/kriteria-skor-kendaraan/edit/(:segment)',    'MasterKriteriaSkorKendaraan::edit/$1');
+        $routes->post('master/kriteria-skor-kendaraan/update/(:segment)', 'MasterKriteriaSkorKendaraan::update/$1');
+        $routes->get('master/kriteria-skor-kendaraan/delete/(:segment)',  'MasterKriteriaSkorKendaraan::delete/$1');
+
         // Parameter Sistem
         $routes->get('parameter',         'Parameter::index');
         $routes->post('parameter/update', 'Parameter::update');
 
-        // Konfigurasi Modul Review (Kualitas Analisa)
-        $routes->get('review-modul',       'ReviewModul::index');
-        $routes->post('review-modul/save', 'ReviewModul::save');
+        // Template SPPK
+        $routes->get('sppk-template',       'SppkTemplate::index');
+        $routes->post('sppk-template/save', 'SppkTemplate::save');
 
         // Audit Trail
         $routes->get('audit-trail', 'AuditTrail::index');
@@ -99,15 +114,15 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
     // DOKUMEN PENGAJUAN — dibaca lintas role (baca saja)
     // Didefinisikan SEBELUM grup sales agar first-match menang
     // ══════════════════════════════════════════════════════════
-    $routes->group('dokumen', ['filter' => 'role:sales,analis,admin,pimpinan,reviewer,pejabat_risk,pejabat_bisnis', 'namespace' => 'App\Controllers\Sales'], function (RouteCollection $routes) {
+    $routes->group('dokumen', ['filter' => 'role:sales,analis,admin,pimpinan,pejabat', 'namespace' => 'App\Controllers\Sales'], function (RouteCollection $routes) {
         $routes->get('view/(:segment)',    'Prospek::dokumen/$1');
         $routes->get('preview/(:segment)', 'Prospek::dokumenPreview/$1');
     });
 
     // ══════════════════════════════════════════════════════════
-    // MODUL SALES — role:sales,admin
+    // MODUL SALES — role:sales
     // ══════════════════════════════════════════════════════════
-    $routes->group('sales', ['filter' => 'role:sales,admin', 'namespace' => 'App\Controllers\Sales'], function (RouteCollection $routes) {
+    $routes->group('sales', ['filter' => 'role:sales', 'namespace' => 'App\Controllers\Sales'], function (RouteCollection $routes) {
 
         // Pipeline (Debitur)
         $routes->get('pipeline',                'Pipeline::index');
@@ -140,16 +155,17 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
     });
 
     // ══════════════════════════════════════════════════════════
-    // LEMBAR ANALISA — view only (analis, admin, pimpinan, sales)
+    // LEMBAR ANALISA — view only (analis, admin, pimpinan, sales, pejabat)
     // Didefinisikan SEBELUM grup analis agar first-match menang
     // ══════════════════════════════════════════════════════════
-    $routes->group('analis', ['filter' => 'role:analis,admin,pimpinan,sales,reviewer,pejabat_risk,pejabat_bisnis', 'namespace' => 'App\Controllers\Analis'], function (RouteCollection $routes) {
+    $routes->group('analis', ['filter' => 'role:analis,admin,pimpinan,sales,pejabat', 'namespace' => 'App\Controllers\Analis'], function (RouteCollection $routes) {
         $routes->get('keuangan/(:segment)',         'AnalisaKeuangan::index/$1');
         $routes->get('kunjungan/(:segment)',        'AnalisaKunjungan::index/$1');
         $routes->get('agunan/(:segment)',           'Agunan::index/$1');
         $routes->get('agunan/detail/(:segment)',    'Agunan::detail/$1');
-        $routes->get('agunan/kendaraan/dokumen/(:segment)', 'Agunan::kendaraanDokumen/$1');
         $routes->get('agunan/pembanding/foto/(:segment)', 'Agunan::pembandingFoto/$1');
+        $routes->get('agunan/pembanding-kendaraan/foto/(:segment)', 'Agunan::pembandingKendaraanFoto/$1');
+        $routes->get('agunan/objek-kendaraan/foto/(:segment)', 'Agunan::objekFoto/$1');
         $routes->get('agunan/kendaraan/(:segment)', 'Agunan::kendaraan/$1');
         $routes->get('agunan/batj/(:segment)',      'Agunan::batj/$1');
         $routes->get('mak/(:segment)',              'Mak::index/$1');
@@ -157,9 +173,9 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
     });
 
     // ══════════════════════════════════════════════════════════
-    // MODUL ANALIS — role:analis,admin
+    // MODUL ANALIS — role:analis
     // ══════════════════════════════════════════════════════════
-    $routes->group('analis', ['filter' => 'role:analis,admin', 'namespace' => 'App\Controllers\Analis'], function (RouteCollection $routes) {
+    $routes->group('analis', ['filter' => 'role:analis', 'namespace' => 'App\Controllers\Analis'], function (RouteCollection $routes) {
 
         // Antrian pengajuan
         $routes->get('antrian',                            'Antrian::index');
@@ -183,8 +199,6 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
         $routes->post('agunan/store/(:segment)',         'Agunan::store/$1');
         $routes->post('agunan/detail/store/(:segment)',  'Agunan::detailStore/$1');
         $routes->post('agunan/kendaraan/store/(:segment)',         'Agunan::kendaraanStore/$1');
-        $routes->post('agunan/kendaraan/upload/(:segment)',        'Agunan::kendaraanUpload/$1');
-        $routes->get('agunan/kendaraan/dokumen-delete/(:segment)', 'Agunan::kendaraanDokumenDelete/$1');
         $routes->get('agunan/delete/(:segment)',         'Agunan::delete/$1');
 
         // MAK
@@ -193,9 +207,9 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
     });
 
     // ══════════════════════════════════════════════════════════
-    // MODUL PIMPINAN — role:pimpinan,admin
+    // MODUL PIMPINAN — role:pimpinan
     // ══════════════════════════════════════════════════════════
-    $routes->group('pimpinan', ['filter' => 'role:pimpinan,admin', 'namespace' => 'App\Controllers\Pimpinan'], function (RouteCollection $routes) {
+    $routes->group('pimpinan', ['filter' => 'role:pimpinan', 'namespace' => 'App\Controllers\Pimpinan'], function (RouteCollection $routes) {
         $routes->get('antrian',                       'Antrian::index');
         $routes->get('antrian/export',                'Antrian::exportAntrian');
         $routes->get('antrian/view/(:segment)',           'Antrian::view/$1');
@@ -209,32 +223,25 @@ $routes->group('', ['filter' => 'auth'], function (RouteCollection $routes) {
     });
 
     // ══════════════════════════════════════════════════════════
-    // OTORISASI BERJENJANG KANTOR PUSAT — Admin → Reviewer → Risk → Bisnis
+    // MONITORING KANTOR PUSAT — Admin & Pejabat (viewer + cetak saja,
+    // tidak ada keputusan; level pencairan cukup sampai Pimpinan)
     // ══════════════════════════════════════════════════════════
     $routes->group('', ['namespace' => 'App\Controllers\HeadOffice'], function (RouteCollection $routes) {
+        $routes->get('ho/admin',                   'Monitoring::index',       ['filter' => 'role:admin,superadmin']);
+        $routes->get('ho/admin/export',            'Monitoring::exportRiwayat', ['filter' => 'role:admin,superadmin']);
+        $routes->get('ho/admin/view/(:segment)',   'Monitoring::view/$1',     ['filter' => 'role:admin,superadmin']);
 
-        // Jenjang 1: Admin (Kantor Pusat)
-        $routes->get('ho/admin',                   'AdminReview::index',    ['filter' => 'role:admin']);
-        $routes->get('ho/admin/export',             'AdminReview::exportReview', ['filter' => 'role:admin']);
-        $routes->get('ho/admin/view/(:segment)',   'AdminReview::view/$1',  ['filter' => 'role:admin']);
-        $routes->post('ho/admin/proses/(:segment)','AdminReview::proses/$1',['filter' => 'role:admin']);
+        $routes->get('ho/pejabat',                 'Monitoring::index',       ['filter' => 'role:pejabat']);
+        $routes->get('ho/pejabat/export',          'Monitoring::exportRiwayat', ['filter' => 'role:pejabat']);
+        $routes->get('ho/pejabat/view/(:segment)', 'Monitoring::view/$1',     ['filter' => 'role:pejabat']);
+    });
 
-        // Jenjang 2: Reviewer
-        $routes->get('ho/reviewer',                   'ReviewerReview::index',    ['filter' => 'role:reviewer,admin']);
-        $routes->get('ho/reviewer/export',            'ReviewerReview::exportReview', ['filter' => 'role:reviewer,admin']);
-        $routes->get('ho/reviewer/view/(:segment)',   'ReviewerReview::view/$1',  ['filter' => 'role:reviewer,admin']);
-        $routes->post('ho/reviewer/proses/(:segment)','ReviewerReview::proses/$1',['filter' => 'role:reviewer,admin']);
-
-        // Jenjang 3: Pejabat Risk
-        $routes->get('ho/risk',                   'RiskReview::index',    ['filter' => 'role:pejabat_risk,admin']);
-        $routes->get('ho/risk/export',             'RiskReview::exportReview', ['filter' => 'role:pejabat_risk,admin']);
-        $routes->get('ho/risk/view/(:segment)',   'RiskReview::view/$1',  ['filter' => 'role:pejabat_risk,admin']);
-        $routes->post('ho/risk/proses/(:segment)','RiskReview::proses/$1',['filter' => 'role:pejabat_risk,admin']);
-
-        // Jenjang 4: Pejabat Bisnis
-        $routes->get('ho/bisnis',                   'BisnisReview::index',    ['filter' => 'role:pejabat_bisnis,admin']);
-        $routes->get('ho/bisnis/export',             'BisnisReview::exportReview', ['filter' => 'role:pejabat_bisnis,admin']);
-        $routes->get('ho/bisnis/view/(:segment)',   'BisnisReview::view/$1',  ['filter' => 'role:pejabat_bisnis,admin']);
-        $routes->post('ho/bisnis/proses/(:segment)','BisnisReview::proses/$1',['filter' => 'role:pejabat_bisnis,admin']);
+    // ══════════════════════════════════════════════════════════
+    // SPPK — Surat Pemberitahuan Persetujuan Kredit
+    // ══════════════════════════════════════════════════════════
+    $routes->group('sppk', ['namespace' => 'App\Controllers'], function (RouteCollection $routes) {
+        $routes->get('form/(:segment)',   'Sppk::form/$1',  ['filter' => 'role:admin']);
+        $routes->post('store/(:segment)', 'Sppk::store/$1', ['filter' => 'role:admin']);
+        $routes->get('cetak/(:segment)',  'Sppk::cetak/$1', ['filter' => 'role:admin,pimpinan,pejabat']);
     });
 });

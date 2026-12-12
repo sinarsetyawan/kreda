@@ -26,7 +26,6 @@
 
 html,
 body {
-    height: 100%;
     font-family: 'Inter', sans-serif;
     -webkit-font-smoothing: antialiased;
 }
@@ -41,7 +40,8 @@ body {
     background-repeat: no-repeat;
     background-attachment: fixed;
     position: relative;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
 }
 
 body.bg-mobile {

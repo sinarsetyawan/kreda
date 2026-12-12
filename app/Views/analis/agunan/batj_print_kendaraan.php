@@ -1,7 +1,9 @@
 <?php
-    $rp = static fn ($v) => 'Rp ' . number_format((int) $v, 0, ',', '.');
-    $d  = $detail ?? [];
-    $ba = $batj ?? [];
+    $rp   = static fn ($v) => 'Rp ' . number_format((int) $v, 0, ',', '.');
+    $d    = $detail ?? [];
+    $ba   = $batj ?? [];
+    $pem  = [];
+    foreach (($pembandings ?? []) as $p) { $pem[(int) ($p['urutan'] ?? 0)] = $p; }
     $tgl = static function (?string $v): string {
         if (empty($v)) return '—';
         $t = strtotime($v);
@@ -76,40 +78,59 @@
         <tr><td class="k">Pemilik BPKB (Hub.)</td><td class="s">:</td><td><?= esc($d['nama_pemilik_bpkb'] ?? '—') ?> (<?= esc($d['hubungan_debitur'] ?? '—') ?>)</td></tr>
     </table>
 
-    <h3>3. Eligibility &amp; Verifikasi Legal</h3>
+    <h3>3. Verifikasi Dokumen</h3>
     <table class="kv">
-        <tr><td class="k">Usia saat Jatuh Tempo</td><td class="s">:</td><td><?= esc($d['usia_jatuh_tempo'] ?? 0) ?> tahun — <?= ((int)($d['eligible'] ?? 0) === 1) ? 'LOLOS' : 'TIDAK LAYAK' ?></td></tr>
-        <tr><td class="k">Status Leasing / Blokir</td><td class="s">:</td><td><?= esc($d['status_leasing'] ?? '—') ?> / <?= esc($d['status_blokir'] ?? '—') ?></td></tr>
-        <tr><td class="k">Cek Fisik Rangka / Mesin</td><td class="s">:</td><td><?= esc($d['cek_fisik_rangka'] ?? '—') ?> / <?= esc($d['cek_fisik_mesin'] ?? '—') ?></td></tr>
-        <tr><td class="k">Keaslian BPKB</td><td class="s">:</td><td><?= esc($d['keaslian_bpkb'] ?? '—') ?></td></tr>
-        <tr><td class="k">Status Legal</td><td class="s">:</td><td><strong><?= esc($d['status_legal'] ?? '—') ?></strong></td></tr>
+        <tr><td class="k">No. BPKB / STNK / Faktur</td><td class="s">:</td><td><?= esc($d['no_bpkb'] ?? '—') ?> / <?= esc($d['no_stnk'] ?? '—') ?> / <?= esc($d['no_faktur'] ?? '—') ?></td></tr>
+        <tr><td class="k">Bukti Gesek Mesin / Rangka</td><td class="s">:</td><td><?= esc($d['bukti_gesek_mesin'] ?? '—') ?> / <?= esc($d['bukti_gesek_rangka'] ?? '—') ?></td></tr>
+        <tr><td class="k">Check Samsat</td><td class="s">:</td><td><?= esc($d['check_samsat'] ?? '—') ?> — <?= esc($d['hasil_pengecekan_samsat'] ?? '—') ?> (Petugas: <?= esc($d['petugas_samsat'] ?? '—') ?>)</td></tr>
     </table>
 
-    <h3>4. Hasil Penilaian (Taksasi)</h3>
+    <h3>4. Data Pembanding</h3>
     <table class="num">
-        <tr><td>Sumber Harga</td><td class="right"><?= esc($d['sumber_harga'] ?? '—') ?></td></tr>
-        <tr><td>Harga Referensi</td><td class="right"><?= $rp($d['harga_referensi'] ?? 0) ?></td></tr>
-        <tr><td>Total Penyesuaian</td><td class="right"><?= $pct(((float) ($d['total_penyesuaian'] ?? 0)) * 100) ?></td></tr>
-        <tr class="total"><td>Nilai Pasar Wajar</td><td class="right"><?= $rp($d['nilai_pasar'] ?? 0) ?></td></tr>
-        <tr><td>Haircut (% Likuidasi <?= $pct($d['persen_likuidasi'] ?? 0) ?>)</td><td class="right"><?= $pct($d['haircut'] ?? 0) ?></td></tr>
-        <tr><td>Nilai Likuidasi</td><td class="right"><?= $rp($d['nilai_likuidasi'] ?? 0) ?></td></tr>
-        <tr class="total"><td>Nilai Taksasi</td><td class="right"><?= $rp($d['nilai_taksasi'] ?? 0) ?></td></tr>
-        <tr><td>Maksimal Plafond</td><td class="right"><?= $rp($d['maks_plafond'] ?? 0) ?></td></tr>
-        <tr><td>Plafond Diajukan</td><td class="right"><?= $rp($pengajuan['plafond_diajukan'] ?? 0) ?></td></tr>
-        <tr><td>Rasio LTV</td><td class="right"><?= $pct($d['rasio_ltv'] ?? 0) ?></td></tr>
-        <tr class="total"><td>Status Agunan</td><td class="right"><?= esc($d['status_agunan'] ?? '—') ?></td></tr>
+        <tr><th>Faktor</th><th>Pembanding 1</th><th>Pembanding 2</th></tr>
+        <tr><td>Merk / Model / Tahun</td>
+            <td class="right"><?= esc(trim(($pem[1]['merk'] ?? '') . ' ' . ($pem[1]['model'] ?? '') . ' ' . ($pem[1]['tahun'] ?? ''))) ?: '—' ?></td>
+            <td class="right"><?= esc(trim(($pem[2]['merk'] ?? '') . ' ' . ($pem[2]['model'] ?? '') . ' ' . ($pem[2]['tahun'] ?? ''))) ?: '—' ?></td></tr>
+        <tr><td>Harga Penawaran</td><td class="right"><?= $rp($pem[1]['harga_penawaran'] ?? 0) ?></td><td class="right"><?= $rp($pem[2]['harga_penawaran'] ?? 0) ?></td></tr>
+        <tr class="total"><td>Harga Taksasi</td><td class="right"><?= $rp($pem[1]['harga_taksasi'] ?? 0) ?></td><td class="right"><?= $rp($pem[2]['harga_taksasi'] ?? 0) ?></td></tr>
     </table>
 
-    <h3>5. Pengikatan &amp; Asuransi</h3>
+    <h3>5. Scoring &amp; Taksasi</h3>
+    <table class="num">
+        <tr><td>Status BPKB</td><td class="right"><?= esc($d['status_bpkb'] ?? '—') ?> (skor <?= (int) ($d['skor_status_bpkb'] ?? 0) ?>)</td></tr>
+        <tr><td>Jarak Tempuh</td><td class="right"><?= esc($d['jarak_tempuh_kriteria'] ?? '—') ?> (skor <?= (int) ($d['skor_jarak_tempuh'] ?? 0) ?>)</td></tr>
+        <tr><td>Kondisi Body</td><td class="right"><?= esc($d['kondisi_body'] ?? '—') ?> (skor <?= (int) ($d['skor_kondisi_body'] ?? 0) ?>)</td></tr>
+        <tr><td>Service Kendaraan</td><td class="right"><?= esc($d['service_kendaraan'] ?? '—') ?> (skor <?= (int) ($d['skor_service_kendaraan'] ?? 0) ?>)</td></tr>
+        <tr><td>Umur Kendaraan</td><td class="right"><?= esc($d['umur_kendaraan_kriteria'] ?? '—') ?> (skor <?= (int) ($d['skor_umur_kendaraan'] ?? 0) ?>)</td></tr>
+        <tr><td>Asal / Merek Kendaraan</td><td class="right"><?= esc($d['asal_merek'] ?? '—') ?> (skor <?= (int) ($d['skor_asal_merek'] ?? 0) ?>)</td></tr>
+        <tr><td>Marketability</td><td class="right"><?= esc($d['marketability_kriteria'] ?? '—') ?> (skor <?= (int) ($d['skor_marketability'] ?? 0) ?>)</td></tr>
+        <tr class="total"><td>Total Skor</td><td class="right"><?= (int) ($d['total_skor'] ?? 0) ?> / <?= (int) ($maxTotalSkor ?? 16) ?> — <?= esc($d['kategori_skor'] ?? '—') ?> (<?= $pct($d['persentase_skor'] ?? 0) ?>)</td></tr>
+        <tr><td>Total Nilai Indikasi Pasar Awal</td><td class="right"><?= $rp($d['total_nilai_indikasi_pasar_awal'] ?? 0) ?></td></tr>
+        <tr class="total"><td>Nilai Indikasi Pasar Kendaraan</td><td class="right"><?= $rp($d['nilai_indikasi_pasar_kendaraan'] ?? 0) ?></td></tr>
+        <tr><td>Cash Equivalent Factor</td><td class="right"><?= number_format((float) ($d['cash_equivalent_factor'] ?? 0) * 100, 0, ',', '.') ?>%</td></tr>
+        <tr class="total"><td>Nilai CEV</td><td class="right"><?= $rp($d['nilai_cev'] ?? 0) ?></td></tr>
+    </table>
+
+    <h3>6. Kesimpulan &amp; Rekomendasi</h3>
+    <table class="kv">
+        <tr><td class="k">Marketability</td><td class="s">:</td><td><?= esc($d['kesimpulan_marketability'] ?? '—') ?></td></tr>
+        <tr><td class="k">Status Penguasaan</td><td class="s">:</td><td><?= esc($d['status_penguasaan'] ?? '—') ?></td></tr>
+        <tr><td class="k">Pengikatan</td><td class="s">:</td><td><?= esc($d['pengikatan'] ?? '—') ?></td></tr>
+        <tr><td class="k">Permasalahan</td><td class="s">:</td><td><?= esc($d['permasalahan'] ?? '—') ?></td></tr>
+        <tr><td class="k">Lain-lain</td><td class="s">:</td><td><?= esc($d['lain_lain'] ?? '—') ?></td></tr>
+        <tr><td class="k">Rekomendasi</td><td class="s">:</td><td><strong><?= esc($d['rekomendasi'] ?? '—') ?></strong> — <?= esc($d['catatan_rekomendasi'] ?? '—') ?></td></tr>
+    </table>
+
+    <h3>7. Pengikatan &amp; Asuransi</h3>
     <table class="kv">
         <tr><td class="k">No. Sertifikat Fidusia</td><td class="s">:</td><td><?= esc($d['no_sertifikat_fidusia'] ?? '—') ?> (<?= $tgl($d['tgl_fidusia'] ?? null) ?>)</td></tr>
         <tr><td class="k">Polis Asuransi</td><td class="s">:</td><td><?= esc($d['polis_asuransi'] ?? '—') ?> — <?= esc($d['jenis_asuransi'] ?? '—') ?> (s/d <?= $tgl($d['tgl_akhir_polis'] ?? null) ?>)</td></tr>
     </table>
 
-    <h3>6. Asumsi &amp; Syarat Pembatasan</h3>
+    <h3>8. Asumsi &amp; Syarat Pembatasan</h3>
     <p style="white-space: pre-line;"><?= esc($ba['asumsi_syarat'] ?? '—') ?></p>
 
-    <h3>7. Kesimpulan &amp; Rekomendasi</h3>
+    <h3>9. Kesimpulan &amp; Rekomendasi (Berita Acara)</h3>
     <p style="white-space: pre-line;"><?= esc($ba['kesimpulan_rekomendasi'] ?? '—') ?></p>
 
     <table class="ttd">

@@ -12,6 +12,7 @@
                 <th class="px-3 py-2 text-right">Plafond</th>
                 <th class="px-3 py-2 text-left">Status</th>
                 <th class="px-3 py-2 text-left">Tgl Submit</th>
+                <th class="px-3 py-2 text-right">Aksi</th>
             </tr>
         </thead>
         <tbody class="divide-y divide-gray-100">
@@ -33,6 +34,14 @@
                     </span>
                 </td>
                 <td class="px-3 py-2 text-gray-500 text-xs"><?= esc($r['submitted_at'] ? date('d/m/Y', strtotime($r['submitted_at'])) : '—') ?></td>
+                <td class="px-3 py-2 text-right">
+                    <?php if ($detailBase): ?>
+                    <a href="<?= base_url($detailBase . hid_encode((int) $r['id'])) ?>"
+                       class="inline-flex items-center gap-1 text-primary-600 hover:text-primary-800 text-xs font-medium">
+                        <i class="fa-solid fa-eye"></i> Detail
+                    </a>
+                    <?php endif; ?>
+                </td>
             </tr>
             <?php endforeach; ?>
         </tbody>

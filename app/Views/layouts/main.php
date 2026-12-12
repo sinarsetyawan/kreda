@@ -49,6 +49,9 @@
 </head>
 <body class="bg-slate-50 text-gray-800 antialiased">
 
+<!-- Decorative dot-grid accent (top-right) — purely cosmetic, sits behind everything -->
+<div class="app-bg-dots" aria-hidden="true"></div>
+
 <!-- ══════════════════════════════════════════════════════════
      MOBILE OVERLAY
 ═══════════════════════════════════════════════════════════ -->

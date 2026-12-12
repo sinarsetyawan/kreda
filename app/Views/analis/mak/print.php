@@ -1,6 +1,7 @@
 <?php
-$keuangan  = $summary['keuangan'] ?? null;
-$mak       = $summary['mak']      ?? null;
+$keuangan  = $summary['keuangan']  ?? null;
+$kunjungan = $summary['kunjungan'] ?? null;
+$mak       = $summary['mak']       ?? null;
 $keputusan = $keputusan ?? null;
 
 $rp = static fn (int $v): string => 'Rp ' . number_format($v, 0, ',', '.');
@@ -198,6 +199,16 @@ $catatanPimpinanText = $catatanTambahan ?: ($keputusan['alasan'] ?? '');
                         <td style="width: 50%;">
                             <div class="field-label">Tenor Direkomendasikan (bulan)</div>
                             <div class="box"><?= (int) ($mak['tenor_rekomendasi'] ?? 0) ?> bulan</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="width: 50%; padding-right: 10px;">
+                            <div class="field-label">Bunga/Tahun</div>
+                            <div class="box"><?= number_format((float) ($kunjungan['bunga_tahun'] ?? 0), 2, ',', '.') ?>%</div>
+                        </td>
+                        <td style="width: 50%;">
+                            <div class="field-label">Angsuran/bulan</div>
+                            <div class="box"><?= $rp((int) ($kunjungan['angsuran_per_bulan'] ?? 0)) ?></div>
                         </td>
                     </tr>
                 </table>

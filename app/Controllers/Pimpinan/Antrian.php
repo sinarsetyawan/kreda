@@ -29,21 +29,20 @@ class Antrian extends BaseController
         $dari       = $this->request->getGet('dari');
         $sampai     = $this->request->getGet('sampai');
         $pimpinanId = (int) session('user_id');
-        $isAdmin    = session('role') === 'admin';
-        $cabangId   = $isAdmin ? null : (int) session('cabang_id');
+        $cabangId   = (int) session('cabang_id');
 
         if (! in_array($status, PengajuanModel::ANTRIAN_PIMPINAN_KEYS, true)) {
             $status = null;
         }
 
-        $rows = $this->pengajuanModel->paginateAntrianPimpinan($status, $pimpinanId, ! $isAdmin, $cabangId, $keyword, $filterBy, $dari, $sampai, 15);
+        $rows = $this->pengajuanModel->paginateAntrianPimpinan($status, $pimpinanId, true, $cabangId, $keyword, $filterBy, $dari, $sampai, 15);
 
         return view('pimpinan/antrian/index', [
             'page_title'    => 'Antrian Approval',
             'page_subtitle' => 'Pengajuan yang menunggu keputusan Pimpinan',
             'rows'          => $rows,
             'pager'         => $this->pengajuanModel->pager,
-            'counts'        => $this->pengajuanModel->countAntrianPimpinan($pimpinanId, ! $isAdmin, $cabangId),
+            'counts'        => $this->pengajuanModel->countAntrianPimpinan($pimpinanId, true, $cabangId),
             'statusFilter'  => $status,
             'keyword'       => $keyword,
             'filterBy'      => $filterBy,
@@ -60,14 +59,13 @@ class Antrian extends BaseController
         $dari       = $this->request->getGet('dari');
         $sampai     = $this->request->getGet('sampai');
         $pimpinanId = (int) session('user_id');
-        $isAdmin    = session('role') === 'admin';
-        $cabangId   = $isAdmin ? null : (int) session('cabang_id');
+        $cabangId   = (int) session('cabang_id');
 
         if (! in_array($status, PengajuanModel::ANTRIAN_PIMPINAN_KEYS, true)) {
             $status = null;
         }
 
-        $rows = $this->pengajuanModel->allAntrianPimpinan($status, $pimpinanId, ! $isAdmin, $cabangId, $keyword, $filterBy, $dari, $sampai);
+        $rows = $this->pengajuanModel->allAntrianPimpinan($status, $pimpinanId, true, $cabangId, $keyword, $filterBy, $dari, $sampai);
 
         $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
@@ -117,10 +115,7 @@ class Antrian extends BaseController
             return redirect()->to('/pimpinan/antrian')->with('error', 'Pengajuan berada di luar cabang Anda.');
         }
 
-        $allowedStatus = array_merge(
-            ['RECOMMENDED', 'APPROVED', 'REJECTED', 'RETURN_TO_ANALYST'],
-            ho_status_list()
-        );
+        $allowedStatus = ['RECOMMENDED', 'APPROVED', 'REJECTED', 'RETURN_TO_ANALYST'];
         if (! in_array($pengajuan['status'], $allowedStatus, true)) {
             return redirect()->to('/pimpinan/antrian')->with('error', 'Pengajuan belum sampai tahap Pimpinan.');
         }
@@ -152,6 +147,7 @@ class Antrian extends BaseController
             'debitur_snapshot'  => $debiturSnapshot,
             'asesmen'           => (new \App\Models\AsesmenInstallmentModel())
                 ->where('pengajuan_id', $id)->orderBy('id', 'ASC')->findAll(),
+            'sppk'              => (new \App\Models\SppkModel())->findByPengajuan($id),
             'backUrl'           => $backUrl,
             'backLabel'         => $backLabel,
         ]);
@@ -210,15 +206,15 @@ class Antrian extends BaseController
             'tgl_keputusan'     => date('Y-m-d H:i:s'),
         ]);
 
-        $ok = transition_status($id, 'HO_ADMIN_REVIEW', 'Disetujui oleh Pimpinan: ' . session('nama_lengkap') . ' — Nominal: Rp ' . number_format($nominalDisetujui, 0, ',', '.') . '. Diteruskan ke review Kantor Pusat.');
+        $ok = transition_status($id, 'APPROVED', 'Disetujui oleh Pimpinan: ' . session('nama_lengkap') . ' — Nominal: Rp ' . number_format($nominalDisetujui, 0, ',', '.') . '.');
 
         if (! $ok) {
             return redirect()->to('/pimpinan/antrian/view/' . hid_encode($id))->with('error', 'Gagal mengubah status pengajuan.');
         }
 
-        audit_log('pengajuan', $id, 'status', $pengajuan, ['status' => 'HO_ADMIN_REVIEW', 'nominal_disetujui' => $nominalDisetujui]);
+        audit_log('pengajuan', $id, 'status', $pengajuan, ['status' => 'APPROVED', 'nominal_disetujui' => $nominalDisetujui]);
 
-        return redirect()->to('/pimpinan/antrian')->with('success', 'Pengajuan ' . ($pengajuan['no_aplikasi'] ?? '') . ' disetujui & diteruskan ke review Kantor Pusat.');
+        return redirect()->to('/pimpinan/antrian')->with('success', 'Pengajuan ' . ($pengajuan['no_aplikasi'] ?? '') . ' disetujui.');
     }
 
     public function reject(string $hash)
@@ -326,9 +322,6 @@ class Antrian extends BaseController
 
     private function dalamCabang(array $pengajuan): bool
     {
-        if (session('role') === 'admin') {
-            return true;
-        }
         return (int) $pengajuan['cabang_id'] === (int) session('cabang_id');
     }
 

@@ -30,7 +30,7 @@ class MasterSeeder extends Seeder
             ['nama' => 'Tanah & Bangunan', 'deskripsi' => 'Tanah dengan bangunan',    'is_active' => 1],
             ['nama' => 'Kios',             'deskripsi' => 'Kios/lapak',               'is_active' => 1],
             ['nama' => 'Ruko',             'deskripsi' => 'Rumah toko',               'is_active' => 1],
-            ['nama' => 'Kendaraan',        'deskripsi' => 'BPKB kendaraan bermotor',  'is_active' => 1],
+            ['nama' => 'Kendaraan Bekas',  'deskripsi' => 'BPKB kendaraan bermotor bekas', 'is_active' => 1],
             ['nama' => 'Deposito',         'deskripsi' => 'Bilyet Deposito',          'is_active' => 1],
             ['nama' => 'Tabungan',         'deskripsi' => 'Saldo Tabungan',           'is_active' => 1],
         ];
@@ -42,6 +42,27 @@ class MasterSeeder extends Seeder
             ['kode' => 'KMK', 'nama' => 'Kredit Modal Kerja',  'bunga_default_tahun' => 13.00, 'tenor_max_bulan' => 24, 'plafond_max' => 1000000000, 'is_active' => 1],
         ];
         $this->upsertBy('master_produk_kredit', 'kode', $produk, $now);
+
+        $kriteriaSkorKendaraan = [
+            // umur_kendaraan_kriteria
+            ['kelompok' => 'umur_kendaraan_kriteria', 'label' => '≤ 2 tahun',      'skor' => 3, 'urutan' => 1, 'is_active' => 1],
+            ['kelompok' => 'umur_kendaraan_kriteria', 'label' => '> 2 – 5 tahun',  'skor' => 2, 'urutan' => 2, 'is_active' => 1],
+            ['kelompok' => 'umur_kendaraan_kriteria', 'label' => '> 5 – 8 tahun',  'skor' => 1, 'urutan' => 3, 'is_active' => 1],
+            ['kelompok' => 'umur_kendaraan_kriteria', 'label' => '> 8 tahun',      'skor' => 0, 'urutan' => 4, 'is_active' => 1],
+            // jarak_tempuh_kriteria
+            ['kelompok' => 'jarak_tempuh_kriteria', 'label' => '≤ 50.000 km',            'skor' => 2, 'urutan' => 1, 'is_active' => 1],
+            ['kelompok' => 'jarak_tempuh_kriteria', 'label' => '> 50.000 – 100.000 km',  'skor' => 1, 'urutan' => 2, 'is_active' => 1],
+            ['kelompok' => 'jarak_tempuh_kriteria', 'label' => '> 100.000 km',            'skor' => 0, 'urutan' => 3, 'is_active' => 1],
+            // kondisi_body
+            ['kelompok' => 'kondisi_body', 'label' => 'Mulus, terawat, tidak ada kerusakan berarti',           'skor' => 2, 'urutan' => 1, 'is_active' => 1],
+            ['kelompok' => 'kondisi_body', 'label' => 'Cukup terawat, terdapat beberapa lecet/penyok ringan',  'skor' => 1, 'urutan' => 2, 'is_active' => 1],
+            ['kelompok' => 'kondisi_body', 'label' => 'Banyak kerusakan / kondisi kurang terawat',             'skor' => 0, 'urutan' => 3, 'is_active' => 1],
+            // service_kendaraan
+            ['kelompok' => 'service_kendaraan', 'label' => 'Teratur sesuai standar dan terdokumentasi',    'skor' => 2, 'urutan' => 1, 'is_active' => 1],
+            ['kelompok' => 'service_kendaraan', 'label' => 'Pernah melakukan service tetapi tidak teratur', 'skor' => 1, 'urutan' => 2, 'is_active' => 1],
+            ['kelompok' => 'service_kendaraan', 'label' => 'Tidak pernah/tidak diketahui riwayat service',  'skor' => 0, 'urutan' => 3, 'is_active' => 1],
+        ];
+        $this->upsertByPair('master_kriteria_skor_kendaraan', 'kelompok', 'label', $kriteriaSkorKendaraan, $now);
 
         $params = [
             ['param_key' => 'idir_max',          'param_value' => '60',  'param_type' => 'percent', 'keterangan' => 'Batas maksimum IDIR (%)'],
@@ -68,6 +89,30 @@ class MasterSeeder extends Seeder
                 $update['updated_at'] = $now;
                 $this->db->table($table)
                     ->where($uniqueKey, $row[$uniqueKey])
+                    ->update($update);
+            } else {
+                $row['created_at'] = $now;
+                $row['updated_at'] = $now;
+                $this->db->table($table)->insert($row);
+            }
+        }
+    }
+
+    private function upsertByPair(string $table, string $key1, string $key2, array $rows, string $now): void
+    {
+        foreach ($rows as $row) {
+            $exists = $this->db->table($table)
+                ->where($key1, $row[$key1])
+                ->where($key2, $row[$key2])
+                ->countAllResults() > 0;
+
+            if ($exists) {
+                $update = $row;
+                unset($update[$key1], $update[$key2]);
+                $update['updated_at'] = $now;
+                $this->db->table($table)
+                    ->where($key1, $row[$key1])
+                    ->where($key2, $row[$key2])
                     ->update($update);
             } else {
                 $row['created_at'] = $now;

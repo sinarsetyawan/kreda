@@ -185,10 +185,7 @@ class AnalisaKunjungan extends BaseController
         $role = session('role');
 
         if ($role === 'pimpinan') {
-            $viewable = array_merge(
-                ['UNDER_REVIEW', 'RETURN_TO_ANALYST', 'READY_TO_RECOMMEND', 'RECOMMENDED', 'APPROVED', 'REJECTED'],
-                ho_status_list()
-            );
+            $viewable = ['UNDER_REVIEW', 'RETURN_TO_ANALYST', 'READY_TO_RECOMMEND', 'RECOMMENDED', 'APPROVED', 'REJECTED'];
             if (! in_array($pengajuan['status'], $viewable, true)) return null;
             if ((int) $pengajuan['cabang_id'] !== (int) session('cabang_id')) return null;
             return $pengajuan;
@@ -208,7 +205,7 @@ class AnalisaKunjungan extends BaseController
         }
 
         $analisId = (int) session('user_id');
-        if ($role !== 'admin') {
+        if (! in_array($role, ['admin', 'pejabat'], true)) {
             if ((int) $pengajuan['cabang_id'] !== (int) session('cabang_id')) return null;
             if ($forEdit && (int) ($pengajuan['assigned_analis_id'] ?? 0) !== $analisId) return null;
         }

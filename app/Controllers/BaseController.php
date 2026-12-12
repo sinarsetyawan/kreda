@@ -25,7 +25,7 @@ abstract class BaseController extends Controller
      * The creation of dynamic property is deprecated in PHP 8.2.
      */
 
-    protected $helpers = ['form', 'url', 'audit', 'status'];
+    protected $helpers = ['form', 'url', 'audit', 'status', 'text'];
 
     protected $session;
 

@@ -26,23 +26,20 @@ class PengajuanModel extends Model
     public const STATUS_PROSPEK = [
         'DRAFT', 'PROSPEK', 'NEW_SUBMISSION', 'UNDER_REVIEW',
         'NEED_REVISION', 'READY_TO_RECOMMEND', 'RECOMMENDED', 'RETURN_TO_ANALYST',
-        'HO_ADMIN_REVIEW', 'HO_REVIEWER_REVIEW', 'HO_RISK_REVIEW', 'HO_BISNIS_REVIEW',
     ];
 
     /** Semua kode status pengajuan yang valid di sistem (untuk riwayat penuh / dropdown filter lengkap). */
     public const ALL_STATUSES = [
         'DRAFT', 'PROSPEK', 'NEW_SUBMISSION', 'UNDER_REVIEW',
         'NEED_REVISION', 'READY_TO_RECOMMEND', 'RECOMMENDED', 'RETURN_TO_ANALYST',
-        'HO_ADMIN_REVIEW', 'HO_REVIEWER_REVIEW', 'HO_RISK_REVIEW', 'HO_BISNIS_REVIEW',
         'APPROVED', 'REJECTED', 'CANCEL',
     ];
 
-    /** Pengelompokan status pengajuan menjadi 6 tahap funnel approval untuk monitoring dashboard. */
+    /** Pengelompokan status pengajuan menjadi 5 tahap funnel approval untuk monitoring dashboard. */
     public const STAGE_GROUPS = [
         'prospek'      => ['DRAFT', 'PROSPEK'],
         'analis'       => ['NEW_SUBMISSION', 'UNDER_REVIEW', 'NEED_REVISION', 'RETURN_TO_ANALYST'],
         'pimpinan'     => ['READY_TO_RECOMMEND', 'RECOMMENDED'],
-        'kantor_pusat' => ['HO_ADMIN_REVIEW', 'HO_REVIEWER_REVIEW', 'HO_RISK_REVIEW', 'HO_BISNIS_REVIEW'],
         'approved'     => ['APPROVED'],
         'rejected'     => ['REJECTED', 'CANCEL'],
     ];
@@ -58,17 +55,17 @@ class PengajuanModel extends Model
     /** Status antrian analis yang hanya boleh dilihat analis yang ditugaskan. */
     private const ANTRIAN_ANALIS_OWNED = ['UNDER_REVIEW', 'RETURN_TO_ANALYST', 'READY_TO_RECOMMEND'];
 
-    /** Key filter dropdown antrian pimpinan (nilai status utk 'approved' dihitung dinamis lewat ho_status_list()). */
+    /** Key filter dropdown antrian pimpinan. */
     public const ANTRIAN_PIMPINAN_KEYS = ['pending', 'approved', 'rejected', 'returned'];
 
-    /** Key yang hanya boleh dilihat pimpinan yang ditugaskan (assigned_pimpinan_id) — dan HANYA kalau bukan admin. */
+    /** Key yang hanya boleh dilihat pimpinan yang ditugaskan (assigned_pimpinan_id). */
     private const ANTRIAN_PIMPINAN_OWNED = ['approved', 'rejected', 'returned'];
 
     private function pimpinanStatusList(string $key): array
     {
         return match ($key) {
             'pending'  => ['RECOMMENDED'],
-            'approved' => array_merge(ho_status_list(), ['APPROVED']),
+            'approved' => ['APPROVED'],
             'rejected' => ['REJECTED'],
             'returned' => ['RETURN_TO_ANALYST'],
             default    => [],
@@ -125,7 +122,7 @@ class PengajuanModel extends Model
 
     /**
      * Hapus permanen satu pengajuan beserta SEMUA data anaknya (agunan + sub-tabelnya,
-     * mak, dokumen, review_penilaian + item, riwayat, dst). Tidak menyentuh data debitur
+     * mak, dokumen, riwayat, dst). Tidak menyentuh data debitur
      * (`debitur` / `pasangan_debitur`) sama sekali — debitur adalah data milik nasabah,
      * bukan milik pengajuan, dan tetap harus ada meski pengajuannya dihapus.
      *
@@ -151,8 +148,6 @@ class PengajuanModel extends Model
         $pembandingModel       = new PembandingAgunanModel();
         $batjModel             = new BeritaAcaraTaksasiModel();
         $dokumenKendaraanModel = new DokumenAgunanKendaraanModel();
-        $reviewPenilaianModel  = new ReviewPenilaianModel();
-        $reviewItemModel       = new ReviewPenilaianItemModel();
         $dokumenUploadModel    = new DokumenUploadModel();
 
         // 1) Agunan + seluruh sub-tabelnya (anak-bertingkat, harus dihapus dari yang paling dalam dulu).
@@ -184,14 +179,7 @@ class PengajuanModel extends Model
             audit_log('agunan', $agunanId, 'delete', $agunan, null);
         }
 
-        // 2) Review penilaian (HO) + item-nya.
-        foreach ($reviewPenilaianModel->where('pengajuan_id', $pengajuanId)->findAll() as $penilaian) {
-            $reviewItemModel->where('penilaian_id', $penilaian['id'])->delete();
-            $reviewPenilaianModel->delete($penilaian['id']);
-            audit_log('review_penilaian', (int) $penilaian['id'], 'delete', $penilaian, null);
-        }
-
-        // 3) Tabel anak langsung lainnya (tanpa file fisik, tanpa anak lebih lanjut).
+        // 2) Tabel anak langsung lainnya (tanpa file fisik, tanpa anak lebih lanjut).
         (new KeputusanPimpinanModel())->where('pengajuan_id', $pengajuanId)->delete();
         (new MakModel())->where('pengajuan_id', $pengajuanId)->delete();
         $keuanganModel = new AnalisaKeuanganModel();
@@ -210,7 +198,7 @@ class PengajuanModel extends Model
         // Hanya baris debitur_history milik pengajuan ini — JANGAN hapus riwayat debitur lainnya.
         (new DebiturHistoryModel())->where('pengajuan_id', $pengajuanId)->delete();
 
-        // 4) Dokumen upload — punya file fisik, unlink dulu sebelum row-nya dihapus.
+        // 3) Dokumen upload — punya file fisik, unlink dulu sebelum row-nya dihapus.
         foreach ($dokumenUploadModel->where('pengajuan_id', $pengajuanId)->findAll() as $dok) {
             $fullPath = WRITEPATH . $dok['file_path'];
             if (is_file($fullPath)) {
@@ -220,12 +208,12 @@ class PengajuanModel extends Model
         }
         $dokumenUploadModel->where('pengajuan_id', $pengajuanId)->delete();
 
-        // 5) Sudah ada ON DELETE CASCADE di DB untuk 2 tabel ini, tapi tetap dihapus
+        // 4) Sudah ada ON DELETE CASCADE di DB untuk 2 tabel ini, tapi tetap dihapus
         // explicit supaya konsisten dengan pola audit_log per-row di seluruh app.
         (new EmergencyContactModel())->where('pengajuan_id', $pengajuanId)->delete();
         (new AsesmenInstallmentModel())->where('pengajuan_id', $pengajuanId)->delete();
 
-        // 6) Terakhir, hard-delete row pengajuan itu sendiri (purge = true, bypass soft-delete).
+        // 5) Terakhir, hard-delete row pengajuan itu sendiri (purge = true, bypass soft-delete).
         $this->delete($pengajuanId, true);
         audit_log('pengajuan', $pengajuanId, 'delete', $pengajuan, null);
 
@@ -516,53 +504,6 @@ class PengajuanModel extends Model
             $counts[$key] = $b->countAllResults();
         }
         return $counts;
-    }
-
-    private function buildHoReviewQuery(string $status, ?string $keyword, string $filterBy, ?string $dari = null, ?string $sampai = null)
-    {
-        $allowedFilterBy = ['no_aplikasi', 'nama', 'nik'];
-        if (! in_array($filterBy, $allowedFilterBy, true)) {
-            $filterBy = 'no_aplikasi';
-        }
-        $columnMap = [
-            'no_aplikasi' => 'pengajuan.no_aplikasi',
-            'nama'        => 'debitur.nama_lengkap',
-            'nik'         => 'debitur.nik',
-        ];
-
-        $builder = $this->select('pengajuan.*, debitur.nama_lengkap as debitur_nama, debitur.nik, master_cabang.kode_cabang, master_produk_kredit.nama as produk_nama, mak.plafond_direkomendasikan')
-                        ->join('debitur', 'debitur.id = pengajuan.debitur_id', 'left')
-                        ->join('master_cabang', 'master_cabang.id = pengajuan.cabang_id', 'left')
-                        ->join('master_produk_kredit', 'master_produk_kredit.id = pengajuan.produk_kredit_id', 'left')
-                        ->join('mak', 'mak.pengajuan_id = pengajuan.id', 'left')
-                        ->where('pengajuan.status', $status)
-                        ->where('pengajuan.deleted_at', null);
-
-        if (! empty($keyword)) {
-            // insensitiveSearch hanya untuk kolom nama; no_aplikasi & nik LIKE biasa.
-            $builder->like($columnMap[$filterBy], $keyword, 'both', insensitiveSearch: $filterBy === 'nama');
-        }
-        if (! empty($dari)) {
-            $builder->where('pengajuan.submitted_at >=', $dari . ' 00:00:00');
-        }
-        if (! empty($sampai)) {
-            $builder->where('pengajuan.submitted_at <=', $sampai . ' 23:59:59');
-        }
-
-        return $builder;
-    }
-
-    public function paginateHoReview(string $status, ?string $keyword, string $filterBy, ?string $dari, ?string $sampai, int $perPage = 15)
-    {
-        return $this->buildHoReviewQuery($status, $keyword, $filterBy, $dari, $sampai)
-                    ->orderBy('pengajuan.submitted_at', 'ASC')->paginate($perPage);
-    }
-
-    /** Sama seperti paginateHoReview() tapi tanpa pager — untuk export Excel. */
-    public function allHoReview(string $status, ?string $keyword, string $filterBy, ?string $dari, ?string $sampai): array
-    {
-        return $this->buildHoReviewQuery($status, $keyword, $filterBy, $dari, $sampai)
-                    ->orderBy('pengajuan.submitted_at', 'ASC')->get()->getResultArray();
     }
 
     /**

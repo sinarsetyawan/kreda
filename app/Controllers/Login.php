@@ -56,7 +56,26 @@ class Login extends BaseController
                              ->with('error', 'Username/email atau password salah.');
         }
 
-        // Set session
+        // Password benar — lanjut ke verifikasi 2FA (wajib untuk semua user).
+        if ((int) ($user['two_factor_enabled'] ?? 0) === 1) {
+            session()->set('pending_2fa_user_id', $user['id']);
+
+            return redirect()->to('/login/verify-2fa');
+        }
+
+        // Belum pernah setup 2FA — wajib aktivasi dulu sebelum bisa masuk dashboard.
+        session()->set('pending_2fa_setup_user_id', $user['id']);
+
+        return redirect()->to('/login/setup-2fa');
+    }
+
+    /**
+     * Set session login penuh setelah password + 2FA (atau recovery code) lolos.
+     */
+    public function completeLogin(array $user): void
+    {
+        session()->remove(['pending_2fa_user_id', 'pending_2fa_setup_user_id', 'pending_2fa_secret']);
+
         session()->set([
             'isLoggedIn'   => true,
             'user_id'      => $user['id'],
@@ -67,10 +86,7 @@ class Login extends BaseController
             'cabang_id'    => $user['cabang_id'] ?? null,
         ]);
 
-        // Update last login
         $this->userModel->updateLastLogin($user['id']);
-
-        return redirect()->to('/dashboard');
     }
 
     /**

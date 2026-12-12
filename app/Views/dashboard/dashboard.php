@@ -15,8 +15,7 @@
 $stageMeta = [
     'prospek'      => ['label' => 'Prospek Awal',           'icon' => 'fa-lightbulb',              'color' => 'blue'],
     'analis'       => ['label' => 'Analisa',                'icon' => 'fa-magnifying-glass-chart', 'color' => 'indigo'],
-    'pimpinan'     => ['label' => 'Rekomendasi Pimpinan',   'icon' => 'fa-user-tie',               'color' => 'purple'],
-    'kantor_pusat' => ['label' => 'Otorisasi Kantor Pusat', 'icon' => 'fa-building-columns',       'color' => 'sky'],
+    'pimpinan'     => ['label' => 'Pimpinan',   'icon' => 'fa-user-tie',               'color' => 'purple'],
     'approved'     => ['label' => 'Disetujui',              'icon' => 'fa-circle-check',           'color' => 'green'],
     'rejected'     => ['label' => 'Ditolak / Batal',        'icon' => 'fa-circle-xmark',           'color' => 'red'],
 ];
@@ -31,7 +30,7 @@ $stageMeta = [
             Total: <?= number_format($stageStats['total'] ?? 0) ?>
         </span>
     </div>
-    <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+    <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
         <?php foreach ($stageMeta as $key => $meta): ?>
         <div class="cursor-pointer card-lift bg-white rounded-xl p-4 border border-gray-100 hover:shadow-md transition-all"
              onclick="openMonitoringModal('<?= $key ?>', '<?= esc($meta['label'], 'js') ?>')">
@@ -133,26 +132,24 @@ $stageMeta = [
     <?php
     $__role = session('role');
     $quickActions = [];
-    if (in_array($__role, ['sales', 'admin'], true)) {
+    if (in_array($__role, ['sales'], true)) {
         $quickActions[] = ['label' => 'Nasabah Baru',  'url' => 'sales/pipeline/create', 'icon' => 'fa-user-plus',       'color' => 'blue'];
         $quickActions[] = ['label' => 'Ajukan Kredit', 'url' => 'sales/prospek',         'icon' => 'fa-file-signature', 'color' => 'sky'];
     }
-    if (in_array($__role, ['analis', 'admin'], true)) {
+    if (in_array($__role, ['analis'], true)) {
         $quickActions[] = ['label' => 'Antrian Analisa', 'url' => 'analis/antrian', 'icon' => 'fa-magnifying-glass-chart', 'color' => 'amber'];
     }
-    if (in_array($__role, ['pimpinan', 'admin'], true)) {
+    if (in_array($__role, ['pimpinan'], true)) {
         $quickActions[] = ['label' => 'Antrian Approval', 'url' => 'pimpinan/antrian', 'icon' => 'fa-circle-check', 'color' => 'purple'];
     }
     $__hoMap = [
-        'admin'          => ['url' => 'ho/admin',    'label' => 'Review Admin (Pusat)'],
-        'reviewer'       => ['url' => 'ho/reviewer', 'label' => 'Antrian Reviewer'],
-        'pejabat_risk'   => ['url' => 'ho/risk',     'label' => 'Antrian Pejabat Risk'],
-        'pejabat_bisnis' => ['url' => 'ho/bisnis',   'label' => 'Antrian Pejabat Bisnis'],
+        'admin'   => ['url' => 'ho/admin',   'label' => 'Monitoring Kantor Pusat'],
+        'pejabat' => ['url' => 'ho/pejabat', 'label' => 'Monitoring Kantor Pusat'],
     ];
     if (isset($__hoMap[$__role])) {
         $quickActions[] = ['label' => $__hoMap[$__role]['label'], 'url' => $__hoMap[$__role]['url'], 'icon' => 'fa-clipboard-check', 'color' => 'indigo'];
     }
-    if ($__role === 'administrator') {
+    if ($__role === 'superadmin') {
         $quickActions[] = ['label' => 'Manajemen User',   'url' => 'admin/users',         'icon' => 'fa-user-shield',    'color' => 'blue'];
         $quickActions[] = ['label' => 'Master Cabang',    'url' => 'admin/master/cabang', 'icon' => 'fa-database',       'color' => 'indigo'];
         $quickActions[] = ['label' => 'Parameter Sistem', 'url' => 'admin/parameter',     'icon' => 'fa-sliders',        'color' => 'sky'];

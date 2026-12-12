@@ -1,6 +1,6 @@
 <aside id="sidebar"
        class="fixed top-0 left-0 h-full w-64 z-40 flex flex-col overflow-y-auto
-              bg-white border-r border-gray-200 shadow-sm
+              bg-white/90 backdrop-blur-sm border-r border-gray-200 shadow-sm
               -translate-x-full lg:translate-x-0">
 
     <!-- ── Brand ── -->
@@ -30,7 +30,7 @@
         </a>
 
         <?php /* ════════════════ MODUL SALES ════════════════ */ ?>
-        <?php if (in_array($__role, ['sales', 'admin'], true)): ?>
+        <?php if (in_array($__role, ['sales'], true)): ?>
         <p class="sidebar-label text-gray-400 text-[10px] font-bold uppercase tracking-widest px-3 pt-4 pb-2">
             Sales
         </p>
@@ -102,7 +102,7 @@
         <?php endif; ?>
 
         <?php /* ════════════════ MODUL PIMPINAN ════════════════ */ ?>
-        <?php if (in_array($__role, ['pimpinan', 'admin'], true)): ?>
+        <?php if (in_array($__role, ['pimpinan'], true)): ?>
         <p class="sidebar-label text-gray-400 text-[10px] font-bold uppercase tracking-widest px-3 pt-4 pb-2">
             Pimpinan
         </p>
@@ -131,18 +131,16 @@
         </a>
         <?php endif; ?>
 
-        <?php /* ════════════════ OTORISASI BERJENJANG KANTOR PUSAT ════════════════ */ ?>
+        <?php /* ════════════════ MONITORING KANTOR PUSAT (Admin & Pejabat) ════════════════ */ ?>
         <?php
             $__hoMenus = [
-                'admin'          => ['url' => 'ho/admin',    'label' => 'Review Admin (Pusat)'],
-                'reviewer'       => ['url' => 'ho/reviewer', 'label' => 'Antrian Reviewer'],
-                'pejabat_risk'   => ['url' => 'ho/risk',     'label' => 'Antrian Pejabat Risk'],
-                'pejabat_bisnis' => ['url' => 'ho/bisnis',   'label' => 'Antrian Pejabat Bisnis'],
+                'admin'   => ['url' => 'ho/admin',   'label' => 'Monitoring Kantor Pusat'],
+                'pejabat' => ['url' => 'ho/pejabat', 'label' => 'Monitoring Kantor Pusat'],
             ];
         ?>
         <?php if (isset($__hoMenus[$__role])): ?>
         <p class="sidebar-label text-gray-400 text-[10px] font-bold uppercase tracking-widest px-3 pt-4 pb-2">
-            Review Kantor Pusat
+            Kantor Pusat
         </p>
         <a href="<?= base_url($__hoMenus[$__role]['url']) ?>"
            data-href="<?= base_url($__hoMenus[$__role]['url']) ?>"
@@ -157,7 +155,7 @@
         <?php endif; ?>
 
         <?php /* ════════════════ MODUL ADMINISTRATOR (konfigurasi sistem) ════════════════ */ ?>
-        <?php if ($__role === 'administrator'): ?>
+        <?php if ($__role === 'superadmin'): ?>
         <p class="sidebar-label text-gray-400 text-[10px] font-bold uppercase tracking-widest px-3 pt-4 pb-2">
             Administrasi
         </p>
@@ -209,6 +207,12 @@
                               hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all">
                         <i class="sub-dot fa-solid fa-circle text-[5px] text-gray-300"></i> Produk Kredit
                     </a>
+                    <a href="<?= base_url('admin/master/kriteria-skor-kendaraan') ?>"
+                       data-href="<?= base_url('admin/master/kriteria-skor-kendaraan') ?>"
+                       class="submenu-link flex items-center gap-2 px-3 py-2 text-[13px] text-gray-500
+                              hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all">
+                        <i class="sub-dot fa-solid fa-circle text-[5px] text-gray-300"></i> Kriteria Skor Kendaraan
+                    </a>
                 </div>
             </div>
         </div>
@@ -224,15 +228,15 @@
             <span class="sidebar-text text-sm font-medium">Parameter Sistem</span>
         </a>
 
-        <a href="<?= base_url('admin/review-modul') ?>"
-           data-href="<?= base_url('admin/review-modul') ?>"
+        <a href="<?= base_url('admin/sppk-template') ?>"
+           data-href="<?= base_url('admin/sppk-template') ?>"
            class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-500
                   hover:bg-blue-50 hover:text-blue-600 transition-all group">
             <span class="nav-icon w-8 h-8 flex items-center justify-center rounded-lg
                          bg-gray-100 group-hover:bg-blue-100 flex-shrink-0 transition-all">
-                <i class="fa-solid fa-list-check text-sm"></i>
+                <i class="fa-solid fa-file-signature text-sm"></i>
             </span>
-            <span class="sidebar-text text-sm font-medium">Modul Review</span>
+            <span class="sidebar-text text-sm font-medium">Template SPPK</span>
         </a>
 
         <a href="<?= base_url('admin/audit-trail') ?>"
@@ -265,7 +269,7 @@
     </nav>
 
     <!-- ── User Profile at bottom ── -->
-    <div class="flex-shrink-0 border-t border-gray-100 px-4 py-3.5">
+    <div class="sidebar-footer-accent flex-shrink-0 border-t border-gray-100 px-4 py-3.5 relative overflow-hidden">
         <div class="user-wrap flex items-center gap-3">
             <div class="w-9 h-9 bg-gradient-to-br from-blue-500 to-blue-700 rounded-xl
                         flex items-center justify-center flex-shrink-0 shadow shadow-blue-300/40">
